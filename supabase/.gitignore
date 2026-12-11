@@ -6,3 +6,6 @@
 .env.keys
 .env.local
 .env.*.local
+
+# Studio 自動儲存的查詢
+snippets

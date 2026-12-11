@@ -2,7 +2,8 @@
   "scripts": {
     "setup:env": "node scripts/setup-env.mjs",
     "db:reset": "supabase db reset && node --env-file=.env scripts/create-accounts.mjs",
-    "test": "node --env-file=.env --test --test-concurrency=1 tests/rls.test.mjs tests/login.test.mjs",
+    "test": "node --env-file=.env --test --test-concurrency=1 tests/rls.test.mjs tests/login.test.mjs tests/functions.test.mjs",
+    "demo": "node --env-file=.env scripts/demo.mjs",
     "web": "node --env-file=.env scripts/dev-server.mjs"
   },
   "devDependencies": {
