@@ -28,6 +28,19 @@ const LEAVE_COLOR = { pending: 'late', approved: 'present', rejected: 'absent', 
 export const leavePill = (status, prefix = '') =>
   h('span', { class: `pill c-${LEAVE_COLOR[status]}` }, prefix + LEAVE_TEXT[status]);
 
+// 家長通知進度：已發送 → 已讀 → 已回覆。沒有通知回傳 null
+export function noticeState(notices) {
+  const sorted = [...notices].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const replied = sorted.filter((n) => n.replied_at).at(-1);
+  if (replied) {
+    return [h('span', { class: 'pill c-present' }, '已回覆'), ' ',
+      replied.reply_kind === 'acknowledged' ? '已知悉' : `請假：${replied.reply_text}`];
+  }
+  if (!sorted.length) return null;
+  if (sorted.at(-1).read_at) return [h('span', { class: 'pill c-late' }, '已讀'), ' 未回覆'];
+  return [h('span', { class: 'pill c-absent' }, '已發送'), ' 家長未讀'];
+}
+
 export const reasonText = (leave) => [leave.reason, leave.detail].filter(Boolean).join('：');
 
 // 次數顏色：出席、請假綠色；遲到、缺席紅色；0 灰色（NFR-07）

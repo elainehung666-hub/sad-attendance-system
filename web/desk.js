@@ -1,4 +1,5 @@
-// 櫃台畫面：班級總覽（步驟 5C 加維護功能）、請假審核。
+// 櫃台畫面：班級總覽（步驟 5C 加維護功能）、請假審核、出缺席儀表板。
+import { dashboard } from './dashboard.js';
 import { loadClasses, loadLeaveQueue } from './data.js';
 import { dateText, rosterOn, timeText, today, weekdaysText } from './stats.js';
 import {
@@ -12,6 +13,7 @@ async function classes({ api }) {
     list.length ? h('ul', { class: 'cards' }, list.map((c) => h('li', null,
       h('strong', null, c.name + (c.is_active ? '' : '（已停用）')),
       h('span', { class: 'mute' }, `每週${weekdaysText(c.class_weekdays.map((w) => w.weekday))} ${classTime(c)}・${c.room}`),
+      h('span', { class: 'cap' }, `授課老師：${c.teachers?.name ?? '未指定'}`),
       h('span', { class: 'count' }, `${rosterOn(c.enrollments, today()).length} 位學生`))))
       : empty('還沒有任何班級。'),
   ];
@@ -58,5 +60,6 @@ export default {
   tabs: [
     { id: 'classes', label: '班級總覽', render: classes },
     { id: 'leaves', label: '請假審核', render: leaves },
+    { id: 'dashboard', label: '儀表板', render: (ctx) => dashboard(ctx) },
   ],
 };

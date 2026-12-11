@@ -3,7 +3,7 @@
 
 const NOTICE = 'id,type,content,created_at,read_at,reply_kind,reply_text,replied_at';
 
-export const loadClasses = (api) => api.get('classes?select=id,name,room,start_time,end_time,is_active,'
+export const loadClasses = (api) => api.get('classes?select=id,name,room,start_time,end_time,is_active,teachers(name),'
   + 'class_weekdays(weekday),enrollments(student_id,joined_on,left_on,students(id,name,grade,is_active))'
   + '&order=name');
 
@@ -39,6 +39,20 @@ export const unreadCount = async (api) => (await api.get('notifications?read_at=
 
 export const loadLeaves = (api) => api.getAll('leave_requests?select=id,class_id,student_id,class_date,reason,detail,'
   + 'source,status,submitted_at,reviewed_at,review_note,notification_id&order=submitted_at.desc,id');
+
+// 儀表板要的資料。老師只拿得到自己班的（由資料庫權限決定）
+export async function loadStats(api) {
+  const lesson = '(class_id,student_id,class_date)';
+  const [classes, records, notices] = await Promise.all([
+    loadClasses(api),
+    loadAttendance(api),
+    // notifications 和 leave_requests 之間有兩個關聯，要指定用哪一個
+    api.getAll('notifications?select=id,type,created_at,read_at,reply_kind,reply_text,replied_at,'
+      + `attendance_changes(attendance${lesson}),leave_requests!notifications_leave_request_id_fkey${lesson}`
+      + '&order=created_at.desc,id'),
+  ]);
+  return { classes, records, notices };
+}
 
 // 櫃台的請假清單，帶出學生、班級與家長稱呼
 export async function loadLeaveQueue(api) {

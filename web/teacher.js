@@ -1,11 +1,12 @@
 // 老師畫面：課表與名單、點名／補登。
+import { dashboard } from './dashboard.js';
 import { loadClasses, loadContacts, loadRollCall } from './data.js';
 import {
   CONTACT_TEXT, STATUSES, STATUS_TEXT, absentStreak, dateText, rosterOn, tally, timeText,
   today, weekday, weekdaysText,
 } from './stats.js';
 import {
-  classTime, countsLine, empty, h, heading, leavePill, reasonText, select,
+  classTime, countsLine, empty, h, heading, leavePill, noticeState, reasonText, select,
 } from './ui.js';
 
 const NO_CLASS = '目前沒有指派給你的班級，請洽櫃台。';
@@ -33,22 +34,9 @@ async function schedule({ api }) {
 
 // 家長這堂課的通知與請假狀態
 function parentState(record, leave) {
-  const notices = (record?.attendance_changes ?? []).flatMap((c) => c.notifications)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const latest = notices.at(-1);
-  const replied = notices.filter((n) => n.replied_at).at(-1);
-
-  let notice;
-  if (replied) {
-    notice = [h('span', { class: 'pill c-present' }, '已回覆'), ' ',
-      replied.reply_kind === 'acknowledged' ? '已知悉' : `請假：${replied.reply_text}`];
-  } else if (latest?.read_at) {
-    notice = [h('span', { class: 'pill c-late' }, '已讀'), ' 未回覆'];
-  } else if (latest) {
-    notice = [h('span', { class: 'pill c-absent' }, '已發送'), ' 家長未讀'];
-  } else {
-    notice = h('span', { class: 'mute' }, record ? '不需通知' : '尚未送出');
-  }
+  const notices = (record?.attendance_changes ?? []).flatMap((c) => c.notifications);
+  const notice = noticeState(notices)
+    ?? h('span', { class: 'mute' }, record ? '不需通知' : '尚未送出');
   return [notice, leave && h('div', null, leavePill(leave.status, '請假'), ' ', reasonText(leave))];
 }
 
@@ -164,5 +152,6 @@ export default {
   tabs: [
     { id: 'schedule', label: '課表與名單', render: schedule },
     { id: 'rollcall', label: '點名', render: rollCall },
+    { id: 'stats', label: '出缺席統計', render: (ctx) => dashboard(ctx, { teacher: true }) },
   ],
 };

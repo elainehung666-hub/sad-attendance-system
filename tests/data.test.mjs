@@ -5,8 +5,10 @@ import { before, describe, test } from 'node:test';
 import { ACCOUNTS, env } from '../scripts/accounts.mjs';
 import { createApi } from '../web/api.js';
 import {
-  loadAttendance, loadClasses, loadContacts, loadLeaveQueue, loadLeaves, loadNotices, loadRollCall, unreadCount,
+  loadAttendance, loadClasses, loadContacts, loadLeaveQueue, loadLeaves, loadNotices, loadRollCall, loadStats,
+  unreadCount,
 } from '../web/data.js';
+import { buildReport, noticeLesson } from '../web/report.js';
 import { addDays, today } from '../web/stats.js';
 
 const clients = {};
@@ -50,6 +52,27 @@ describe('畫面查詢', () => {
       assert.ok(item.enrollments.students.name && item.enrollments.students.guardians.name);
       assert.ok(item.enrollments.classes.name);
     }
+  });
+
+  test('儀表板：櫃台看全校，老師只有自己的班', async () => {
+    const all = await loadStats(clients.desk);
+    const mine = await loadStats(clients.teacherA);
+    assert.equal(mine.classes.length, 2);
+    assert.ok(all.classes.length > mine.classes.length);
+
+    const own = new Set(mine.classes.map((c) => c.id));
+    assert.ok(mine.records.length && mine.records.every((r) => own.has(r.class_id)));
+    assert.ok(mine.notices.length && mine.notices.every((n) => own.has(noticeLesson(n)?.class_id)));
+
+    const report = buildReport(all, { month: 'all' });
+    assert.equal(report.total.total, all.records.length);
+    assert.ok(report.rows.every((row) => row.lesson && row.student));
+    assert.ok(report.recent.every((item) => item.student));
+  });
+
+  test('櫃台：班級總覽查得到授課老師', async () => {
+    const classes = await loadClasses(clients.desk);
+    assert.ok(classes.length && classes.every((c) => c.teachers?.name));
   });
 
   test('超過 1000 筆會分批讀完', async () => {
