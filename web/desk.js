@@ -1,23 +1,11 @@
-// 櫃台畫面：班級總覽（步驟 5C 加維護功能）、請假審核、出缺席儀表板。
+// 櫃台畫面：班級總覽、學生與家長名單（manage.js）、請假審核、出缺席儀表板。
 import { dashboard } from './dashboard.js';
-import { loadClasses, loadLeaveQueue } from './data.js';
-import { dateText, rosterOn, timeText, today, weekdaysText } from './stats.js';
+import { loadLeaveQueue } from './data.js';
+import { classes, students } from './manage.js';
+import { dateText, timeText } from './stats.js';
 import {
-  classTime, empty, h, heading, leavePill, reasonText,
+  empty, h, heading, leavePill, reasonText,
 } from './ui.js';
-
-async function classes({ api }) {
-  const list = await loadClasses(api);
-  return [
-    heading('班級總覽'),
-    list.length ? h('ul', { class: 'cards' }, list.map((c) => h('li', null,
-      h('strong', null, c.name + (c.is_active ? '' : '（已停用）')),
-      h('span', { class: 'mute' }, `每週${weekdaysText(c.class_weekdays.map((w) => w.weekday))} ${classTime(c)}・${c.room}`),
-      h('span', { class: 'cap' }, `授課老師：${c.teachers?.name ?? '未指定'}`),
-      h('span', { class: 'count' }, `${rosterOn(c.enrollments, today()).length} 位學生`))))
-      : empty('還沒有任何班級。'),
-  ];
-}
 
 function summary(item) {
   const { students: student, classes: lesson } = item.enrollments;
@@ -59,6 +47,7 @@ export default {
   label: '櫃台',
   tabs: [
     { id: 'classes', label: '班級總覽', render: classes },
+    { id: 'students', label: '學生與家長', render: students },
     { id: 'leaves', label: '請假審核', render: leaves },
     { id: 'dashboard', label: '儀表板', render: (ctx) => dashboard(ctx) },
   ],

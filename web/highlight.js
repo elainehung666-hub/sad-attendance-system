@@ -11,7 +11,7 @@ const KEYWORDS = new RegExp([
 ].join('|'), 'g');
 
 // 這些地方不上色：按鈕與選單、狀態標籤、小字備註與傳送時間、有底色的區塊
-const SKIP = 'button,select,input,small,.cap,.key,.pill,.meta,.day,.chat-top,.msg.me';
+const SKIP = 'button,select,input,small,.cap,.plain,.key,.pill,.meta,.day,.chat-top,.msg.me';
 
 // 切成 [一般文字, 關鍵字, 一般文字, …]：奇數位置是關鍵字
 export const splitKeywords = (text) => text.split(new RegExp(`(${KEYWORDS.source})`, 'g'));

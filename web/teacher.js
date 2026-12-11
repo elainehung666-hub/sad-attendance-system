@@ -12,7 +12,7 @@ import {
 const NO_CLASS = '目前沒有指派給你的班級，請洽櫃台。';
 
 async function schedule({ api }) {
-  const classes = await loadClasses(api);
+  const classes = (await loadClasses(api)).filter((c) => !c.is_deleted);
   const contacts = await Promise.all(classes.map((c) => loadContacts(api, c.id)));
 
   return [
@@ -42,7 +42,7 @@ function parentState(record, leave) {
 
 async function rollCall(ctx) {
   const { api, state, rerender } = ctx;
-  const classes = await loadClasses(api);
+  const classes = (await loadClasses(api)).filter((c) => !c.is_deleted);
   if (!classes.length) return [heading('點名'), empty(NO_CLASS)];
 
   const date = state.date ?? today();

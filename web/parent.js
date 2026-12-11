@@ -10,7 +10,8 @@ import {
 } from './ui.js';
 
 const NO_CHILD = '還沒有連結到學生資料，請洽櫃台。';
-const activeClasses = (child) => child.enrollments.filter((e) => !e.left_on && e.classes).map((e) => e.classes);
+const activeClasses = (child) => child.enrollments
+  .filter((e) => !e.left_on && e.classes && !e.classes.is_deleted).map((e) => e.classes);
 const rate = (value) => h('b', { class: value === null ? 'zero' : (value >= 0.5 ? 'good' : 'bad') }, percent(value));
 const table = (headers, rows) => h('div', { class: 'table' }, h('table', null,
   h('thead', null, h('tr', null, headers.map((text) => h('th', null, text)))),

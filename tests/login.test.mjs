@@ -131,7 +131,7 @@ describe('本機網頁伺服器', () => {
 
   test('提供網頁檔案', async () => {
     for (const path of ['/', '/styles.css', '/app.js', '/api.js', '/data.js', '/stats.js', '/ui.js', '/highlight.js',
-      '/desk.js', '/teacher.js', '/parent.js', '/config.js']) {
+      '/desk.js', '/manage.js', '/teacher.js', '/parent.js', '/config.js']) {
       assert.equal((await get(path)).status, 200, path);
     }
   });

@@ -30,7 +30,7 @@ let drawing = 0; // 只畫最後一次要求的畫面
 function flash(text, isError = false) {
   $('flash').replaceChildren(...(text
     ? [h('p', { class: isError ? 'flash err' : 'flash', role: isError ? 'alert' : 'status' }, text)] : []));
-  highlight($('flash'));
+  if (!isError) highlight($('flash')); // 錯誤訊息整則紅字，不另外上色
 }
 
 function showLogin(notice = '') {

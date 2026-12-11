@@ -198,13 +198,13 @@ LINE 曾提供的 LINE Notify 已於 2025/3/31 終止服務，官方建議改用
 |---|---|---|
 | FR-01 | 全部 | 帳號登入、登出，依角色進入對應畫面 |
 | FR-02 | 全部 | 未登入只看得到登入頁；登入過期提示重新登入 |
-| FR-10 | 櫃台 | 班級總覽；新增、修改、停用班級 |
+| FR-10 | 櫃台 | 班級總覽；新增、修改、停用、刪除班級 |
 | FR-11 | 櫃台 | 學生與家長名單，依班級篩選、依姓名搜尋 |
 | FR-12 | 櫃台 | 新增學生連同家長：姓名、年級、班級（可複選）、家長姓名、關係、電話（09xx-xxx-xxx）、通知管道 |
 | FR-13 | 櫃台 | 全校儀表板與月報表 CSV |
 | FR-14 | 櫃台 | 追蹤通知狀態與連續缺席 |
 | FR-15 | 櫃台 | 產生家長的 LINE 綁定碼 |
-| FR-16 | 櫃台 | 修改、停用學生與家長資料 |
+| FR-16 | 櫃台 | 修改學生與家長資料；停用、刪除學生 |
 | FR-17 | 櫃台 | 審核請假（核准／退回並填理由） |
 | FR-20 | 老師 | 只看自己的班級、課表、學生 |
 | FR-21 | 老師 | 點名：出席／缺席／請假／遲到；預設全部出席，已核准請假者預設請假；一次送出整班 |
@@ -260,6 +260,12 @@ LINE 曾提供的 LINE Notify 已於 2025/3/31 終止服務，官方建議改用
 | BR-21 | 從缺席通知提出的請假被退回後，不能從同一則通知重提，須聯絡櫃台 |
 | BR-22 | 停用的學生與班級，過去的出缺席照常計入統計與報表；連續缺席提醒只列在學、在班且班級未停用者 |
 | BR-23 | 依月份統計時，跨月的週只計算當月的天數 |
+| BR-24 | 停用的班級與學生可以重新啟用 |
+| BR-25 | 退班自當天起生效（當天的點名單即不列出），既有紀錄保留；重新加回同一班沿用原入班日 |
+| BR-26 | 停用或退班不自動處理待審核的請假單，仍由櫃台審核 |
+| BR-27 | 學生可改連到另一位現有家長；已發出的通知仍屬原家長 |
+| BR-28 | 不可重複建立：同姓名且同電話視為同一位家長；同姓名且家長電話相同視為同一位學生（含停用者，不含已刪除） |
+| BR-29 | 只有已停用的班級與學生可以刪除：沒有點名與請假紀錄者永久刪除；有紀錄者僅自名單移除，統計與報表照常計入 |
 
 </script>
 <script type="text/markdown">
@@ -626,6 +632,7 @@ erDiagram
     text grade
     date enrolled_date
     boolean is_active
+    boolean is_deleted
   }
   classes {
     uuid id PK
@@ -635,6 +642,7 @@ erDiagram
     time start_time
     time end_time
     boolean is_active
+    boolean is_deleted
   }
   class_weekdays {
     uuid class_id PK, FK
@@ -724,10 +732,10 @@ erDiagram
 | `profiles` | id、role（desk／teacher／guardian）、display_name | PK＝auth.users.id；使用者不可修改 role |
 | `teachers` | id、user_id、name、subject | user_id 唯一 |
 | `guardians` | id、user_id、name、relation、phone、contact_pref（line／sms／web） | 電話格式檢查 |
-| `students` | id、name、grade、guardian_id、enrolled_date、is_active | FK→guardians |
-| `classes` | id、name、teacher_id、room、start_time、end_time、is_active | name 唯一；end_time > start_time |
+| `students` | id、name、grade、guardian_id、enrolled_date、is_active、is_deleted | FK→guardians |
+| `classes` | id、name、teacher_id、room、start_time、end_time、is_active、is_deleted | name 在未刪除的班級中唯一；end_time > start_time |
 | `class_weekdays` | class_id、weekday（1–7） | PK(class_id, weekday) |
-| `enrollments` | class_id、student_id、joined_on、left_on | PK(class_id, student_id) |
+| `enrollments` | class_id、student_id、joined_on、left_on | PK(class_id, student_id)；left_on 為最後在班日（當天入班又退班時為入班日前一天） |
 | `attendance` | id、class_id、student_id、class_date、status（present／absent／leave／late）、marked_by、marked_at、modified_at、note | 唯一(class_id, student_id, class_date)；FK→enrollments |
 | `attendance_changes` | id、attendance_id、old_status（首次為空）、new_status、changed_by、changed_at、source（roll_call／leave_approval） | 只新增不修改 |
 | `leave_requests` | id、class_id、student_id、class_date、reason、detail、source（advance／reply）、status（pending／approved／rejected／cancelled）、submitted_by、submitted_at、reviewed_by、reviewed_at、review_note、notification_id（從哪則缺席通知提出，事前申請為空） | 同班同生同日最多一筆 pending 或 approved；reason、detail 至少一項 |
@@ -759,7 +767,7 @@ erDiagram
 | 老師資料 | 讀寫 | 讀自己 | 讀孩子班級的老師 | 無 |
 | 修改歷程、發送紀錄 | 讀 | 讀自己班 | 無 | 無 |
 
-櫃台的「寫」指新增與修改，不開放刪除（上課日除外）。帳號與老師、家長的連結只能由伺服器端設定。系統關閉自行註冊，帳號一律預先建立。
+櫃台的「寫」指新增與修改；資料表不開放直接刪除（上課日除外），刪除班級與學生只能透過函式（BR-29）。帳號與老師、家長的連結只能由伺服器端設定。系統關閉自行註冊，帳號一律預先建立。
 
 RLS 只能限制資料列，不能限制欄位，因此老師查看家長稱呼改用只回傳允許欄位的函式。
 
@@ -773,13 +781,15 @@ RLS 只能限制資料列，不能限制欄位，因此老師查看家長稱呼�
 | `request_leave`／`cancel_leave` | 家長 | 建立或取消請假單 |
 | `review_leave` | 櫃台 | 核准或退回、必要時改紀錄、產生通知 |
 | `create_class`／`update_class` | 櫃台 | 班級與上課日 |
-| `create_student_with_guardian`／`update_student` | 櫃台 | 家長、學生、選課 |
+| `create_student_with_guardian`／`update_student` | 櫃台 | 家長、學生、選課（含退班、換家長） |
+| `set_class_active`／`set_student_active` | 櫃台 | 停用、重新啟用 |
+| `delete_class`／`delete_student` | 櫃台 | 刪除已停用的資料（BR-29） |
 | `create_binding_code` | 櫃台 | 產生綁定碼，只存雜湊 |
 | `class_guardian_contacts` | 老師 | 回傳自己班級的家長稱呼與通知管道 |
 
 函式在內部檢查呼叫者角色與資料擁有權，固定 `search_path`，並撤銷未登入者的執行權。任一項檢查不通過，整筆不寫入。
 
-目前已完成 `submit_attendance`、通知與請假的 5 個函式及 `class_guardian_contacts`；班級、學生的維護函式與櫃台畫面一起實作，`create_binding_code` 與 LINE 綁定一起實作。
+目前除 `create_binding_code`（與 LINE 綁定一起實作）外，上列函式皆已完成。
 
 ## 六、部署圖
 

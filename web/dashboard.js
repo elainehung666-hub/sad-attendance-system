@@ -64,7 +64,7 @@ export async function dashboard(ctx, { teacher = false } = {}) {
     total, weeks, byClass, people, alerts, recent, rows,
   } = report;
 
-  const className = (c) => c.name + (c.is_active ? '' : '（已停用）');
+  const className = (c) => c.name + (c.is_deleted ? '（已刪除）' : (c.is_active ? '' : '（已停用）'));
   const csv = h('button', {
     type: 'button',
     class: 'ghost push',
@@ -108,7 +108,7 @@ export async function dashboard(ctx, { teacher = false } = {}) {
     `由低到高排序${people.length > shown.length ? '，目前顯示前 10 名' : ''}；紅底為連續缺席的學生。`,
     table(['學生', '應到', '出席', '請假', '遲到', '缺席', '出席率'], shown.map(({ student, count }) => ({
       warn: alerted.has(student.id),
-      cells: [[h('b', null, student.name), ` ${student.grade}`, !student.is_active && h('small', { class: 'mute' }, '（已停用）')],
+      cells: [[h('b', null, student.name), ` ${student.grade}`, !student.is_active && h('small', { class: 'mute' }, student.is_deleted ? '（已刪除）' : '（已停用）')],
         count.total, ...['present', 'leave', 'late', 'absent'].map((s) => countNumber(s, count[s])), rateText(count.rate)],
     })), [1, 2, 3, 4, 5, 6]),
     people.length > 10 && h('div', { class: 'actions' }, h('button', {
