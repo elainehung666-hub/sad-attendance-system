@@ -1,0 +1,30 @@
+/* 色彩與字型沿用舊雛形，含深色模式 */
+:root{--bg:#f6f7f4;--surface:#fff;--ink:#1d2b3a;--mute:#5d6b78;--line:#dfe3e0;--brand:#1f6f5c;--brand-ink:#fff;--absent:#c0392b;--soft:#e8f1ee;
+  color-scheme:light dark;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root{--bg:#14191d;--surface:#1c2328;--ink:#e8edf0;--mute:#9aa8b3;--line:#2d373e;--brand:#4fb89c;--brand-ink:#0d1a16;--absent:#f0776a;--soft:#20302c}}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Huninn","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.logo{font-size:20px;font-weight:700;color:var(--brand);letter-spacing:.04em}
+.logo small{display:block;font-size:12px;font-weight:400;color:var(--mute);letter-spacing:0}
+.user{display:flex;align-items:center;gap:12px;margin-left:auto;font-weight:700}
+main{max-width:1000px;margin:0 auto;padding:22px 20px 60px}
+h1{font-size:18px;margin:0 0 14px}
+.mute{color:var(--mute)}
+
+.panel{max-width:360px;margin:24px auto 0;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+form{display:flex;flex-direction:column;gap:6px}
+label{font-weight:700}
+input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin-bottom:8px}
+button{font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--brand);border-radius:8px;padding:9px 16px;background:var(--brand);color:var(--brand-ink)}
+button.ghost{background:none;color:var(--brand);padding:5px 14px}
+button:disabled{opacity:.6;cursor:wait}
+button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.error{color:var(--absent);margin:0 0 6px}
+.error:empty{display:none}
+
+.cards{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.cards li{display:flex;flex-direction:column;gap:4px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.cards .count{align-self:flex-start;margin-top:4px;padding:0 10px;border-radius:999px;background:var(--soft);font-size:13px}

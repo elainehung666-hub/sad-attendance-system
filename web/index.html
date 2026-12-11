@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>點名系統｜補習班出缺席與家長溝通</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="logo">點名系統<small>補習班出缺席與家長溝通</small></div>
+  <div class="user" id="user" hidden>
+    <span id="who"></span>
+    <button type="button" class="ghost" id="logout">登出</button>
+  </div>
+</header>
+
+<main>
+  <noscript><p class="error">請開啟瀏覽器的 JavaScript 才能使用。</p></noscript>
+
+  <section id="login" class="panel" hidden>
+    <h1>登入</h1>
+    <form id="login-form">
+      <label for="email">信箱</label>
+      <input id="email" name="email" type="email" autocomplete="username" required>
+      <label for="password">密碼</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <p class="error" id="login-error" role="alert"></p>
+      <button type="submit" id="submit">登入</button>
+    </form>
+    <p class="mute">帳號由櫃台建立，忘記密碼請洽櫃台。</p>
+  </section>
+
+  <section id="home" hidden>
+    <div id="content"></div>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
