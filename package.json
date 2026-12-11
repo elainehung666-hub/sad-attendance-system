@@ -1,4 +1,9 @@
 {
+  "scripts": {
+    "setup:env": "node scripts/setup-env.mjs",
+    "db:reset": "supabase db reset && node --env-file=.env scripts/create-accounts.mjs",
+    "test": "node --env-file=.env --test tests/rls.test.mjs"
+  },
   "devDependencies": {
     "supabase": "^3.5.0"
   }
