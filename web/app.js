@@ -1,9 +1,15 @@
-// 畫面切換：沒登入只看得到登入頁；登入後依角色顯示首頁。
-// 資料一律用 textContent 放進畫面，避免姓名等內容被當成 HTML。
+// 畫面切換：沒登入只看得到登入頁；登入後依角色顯示分頁。
+// 每次切換分頁都重新向資料庫讀資料。
 import { createApi } from './api.js';
-import { HOMES } from './home.js';
+import { unreadCount } from './data.js';
+import desk from './desk.js';
+import { highlight } from './highlight.js';
+import parent from './parent.js';
+import teacher from './teacher.js';
+import { h } from './ui.js';
 
 const api = createApi({ ...window.APP_CONFIG, storage: window.sessionStorage });
+const ROLES = { desk, teacher, guardian: parent };
 
 const MESSAGES = {
   credentials: '信箱或密碼不正確，請再試一次。',
@@ -12,54 +18,109 @@ const MESSAGES = {
   offline: '連不上資料庫。請確認 Docker Desktop 已開啟，並執行過 npx supabase start。',
   noprofile: '這個帳號還沒有設定角色，請洽櫃台。',
 };
-const message = (error) => MESSAGES[error.code] ?? '發生錯誤，請重新整理頁面再試。';
+// 資料庫函式拒絕時（rejected），原因是中文，直接顯示
+const message = (error) => (error.code === 'rejected' ? error.message
+  : MESSAGES[error.code] ?? '發生錯誤，請重新整理頁面再試。');
 
 const $ = (id) => document.getElementById(id);
 
-function element(tag, text, className) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  if (className) node.className = className;
-  return node;
+let session = null; // { role, tab, state }
+let drawing = 0; // 只畫最後一次要求的畫面
+
+function flash(text, isError = false) {
+  $('flash').replaceChildren(...(text
+    ? [h('p', { class: isError ? 'flash err' : 'flash', role: isError ? 'alert' : 'status' }, text)] : []));
+  highlight($('flash'));
 }
 
 function showLogin(notice = '') {
+  session = null;
+  drawing += 1;
   $('home').hidden = true;
   $('user').hidden = true;
+  $('nav').hidden = true;
   $('content').replaceChildren();
+  flash('');
   $('login').hidden = false;
   $('password').value = '';
   $('login-error').textContent = notice;
 }
 
-async function showHome() {
-  const { role, display_name: name } = await api.profile();
-  const home = HOMES[role];
-  const items = await home.load(api);
+// 操作失敗：登入失效回登入頁，其他情況留在原畫面（填到一半的內容不會不見）
+function fail(error) {
+  if (error.code === 'expired') return showLogin(message(error));
+  if (!error.code) console.error(error);
+  return flash(message(error), true);
+}
 
-  const list = element('ul', undefined, 'cards');
-  for (const item of items) {
-    const card = element('li');
-    card.append(element('strong', item.title), element('span', item.detail, 'mute'));
-    if (item.count !== undefined) card.append(element('span', `${item.count} 位學生`, 'count'));
-    list.append(card);
+async function updateBadge() {
+  const badge = $('badge');
+  if (!badge) return;
+  try {
+    const count = await unreadCount(api);
+    badge.textContent = count || '';
+    badge.setAttribute('aria-label', `${count} 則未讀`);
+  } catch { /* 未讀數抓不到不影響操作 */ }
+}
+
+async function draw() {
+  const current = session;
+  drawing += 1;
+  const ticket = drawing;
+  const tab = current.role.tabs.find((t) => t.id === current.tab);
+  $('nav').replaceChildren(...current.role.tabs.map((t) => h('button', {
+    type: 'button',
+    'aria-current': t.id === current.tab ? 'page' : undefined,
+    onclick: () => { current.tab = t.id; flash(''); draw(); },
+  }, t.label, t.unread && h('span', { class: 'badge', id: 'badge' }))));
+  updateBadge();
+
+  const ctx = {
+    api,
+    state: current.state,
+    flash,
+    updateBadge,
+    rerender: () => { flash(''); return draw(); },
+    // 按鈕操作：成功就顯示訊息並重畫
+    async act(button, action) {
+      button.disabled = true;
+      flash('');
+      try {
+        const done = await action();
+        await draw();
+        flash(done);
+      } catch (error) {
+        fail(error);
+        button.disabled = false;
+      }
+    },
+  };
+
+  try {
+    const nodes = await tab.render(ctx);
+    if (ticket !== drawing) return;
+    $('content').replaceChildren(...[nodes].flat(Infinity).filter(Boolean));
+    highlight($('content'));
+  } catch (error) {
+    if (ticket !== drawing) return;
+    $('content').replaceChildren();
+    fail(error);
   }
-
-  $('who').textContent = `${name}（${home.label}）`;
-  $('content').replaceChildren(
-    element('h1', home.heading),
-    items.length ? list : element('p', home.empty, 'mute'),
-    element('p', '點名、請假與通知等功能會在之後的步驟加入。', 'mute'),
-  );
-  $('login').hidden = true;
-  $('user').hidden = false;
-  $('home').hidden = false;
 }
 
 // 登入失效或沒有角色時回登入頁；暫時連不上則保留登入狀態，重新整理即可再試
 async function enter() {
   try {
-    await showHome();
+    const { role, display_name: name } = await api.profile();
+    const config = ROLES[role];
+    session = { role: config, tab: config.tabs[0].id, state: {} };
+    $('who').textContent = `${name}（${config.label}）`;
+    highlight($('who'));
+    $('login').hidden = true;
+    $('user').hidden = false;
+    $('nav').hidden = false;
+    $('home').hidden = false;
+    await draw();
   } catch (error) {
     if (error.code === 'noprofile') await api.logout();
     showLogin(message(error));
@@ -89,5 +150,6 @@ $('logout').addEventListener('click', async () => {
   showLogin();
 });
 
+highlight($('login'));
 if (api.isLoggedIn()) enter();
 else showLogin();

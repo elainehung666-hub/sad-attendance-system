@@ -1,4 +1,4 @@
-// 登入測試：用網頁實際使用的 web/api.js 和 web/home.js，以及本機網頁伺服器。
+// 登入測試：用網頁實際使用的 web/api.js 和 web/data.js，以及本機網頁伺服器。
 // 執行前先 npm run db:reset。失敗訊息不會印出密碼或金鑰。
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
@@ -6,7 +6,8 @@ import { after, before, describe, test } from 'node:test';
 import { ACCOUNTS, env } from '../scripts/accounts.mjs';
 import { createWebServer } from '../scripts/dev-server.mjs';
 import { createApi } from '../web/api.js';
-import { HOMES } from '../web/home.js';
+import { loadChildren, loadClasses } from '../web/data.js';
+import { rosterOn, today } from '../web/stats.js';
 
 const url = env('SUPABASE_URL');
 const anonKey = env('SUPABASE_ANON_KEY');
@@ -45,20 +46,23 @@ describe('登入後進到正確角色的首頁', () => {
     });
   }
 
-  test('首頁清單只有自己該看的資料', async () => {
-    const titles = async (key) => (await HOMES[account(key).role].load(clients[key].api)).map((i) => i.title).sort();
-    assert.deepEqual(await titles('desk'), ['國中數學 A 班', '國中數學 B 班', '國中英文班'].sort());
-    assert.deepEqual(await titles('teacherA'), ['國中數學 A 班', '國中數學 B 班'].sort());
-    assert.deepEqual(await titles('teacherB'), ['國中英文班']);
-    assert.deepEqual(await titles('guardianA'), ['陳小安（國一）']);
-    assert.deepEqual(await titles('guardianB'), ['林小宇（國一）']);
+  test('清單只有自己該看的資料', async () => {
+    const classes = async (key) => (await loadClasses(clients[key].api)).map((c) => c.name).sort();
+    const children = async (key) => (await loadChildren(clients[key].api)).children.map((s) => s.name);
+    assert.deepEqual(await classes('desk'), ['國中數學 A 班', '國中數學 B 班', '國中英文班'].sort());
+    assert.deepEqual(await classes('teacherA'), ['國中數學 A 班', '國中數學 B 班'].sort());
+    assert.deepEqual(await classes('teacherB'), ['國中英文班']);
+    assert.deepEqual(await children('guardianA'), ['陳小安']);
+    assert.deepEqual(await children('guardianB'), ['林小宇']);
   });
 
   test('班級人數與家長看到的課程', async () => {
-    const desk = await HOMES.desk.load(clients.desk.api);
-    assert.equal(desk.find((c) => c.title === '國中數學 A 班').count, 15);
-    const [child] = await HOMES.guardian.load(clients.guardianA.api);
-    assert.match(child.detail, /^國中數學 A 班・201 教室・18:30–20:30$/);
+    const mathA = (await loadClasses(clients.desk.api)).find((c) => c.name === '國中數學 A 班');
+    assert.equal(rosterOn(mathA.enrollments, today()).length, 15);
+    const { guardian, children: [child] } = await loadChildren(clients.guardianA.api);
+    assert.equal(guardian.name, '陳媽媽');
+    assert.deepEqual(child.enrollments.map((e) => [e.classes.name, e.classes.teachers.name]),
+      [['國中數學 A 班', '王大明']]);
   });
 });
 
@@ -126,7 +130,8 @@ describe('本機網頁伺服器', () => {
   });
 
   test('提供網頁檔案', async () => {
-    for (const path of ['/', '/styles.css', '/app.js', '/api.js', '/home.js', '/config.js']) {
+    for (const path of ['/', '/styles.css', '/app.js', '/api.js', '/data.js', '/stats.js', '/ui.js', '/highlight.js',
+      '/desk.js', '/teacher.js', '/parent.js', '/config.js']) {
       assert.equal((await get(path)).status, 200, path);
     }
   });

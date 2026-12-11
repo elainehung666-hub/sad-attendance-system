@@ -133,7 +133,7 @@ describe('submit_attendance 送出點名', () => {
 
     const [absent] = await notices(CHILD_A, today);
     assert.equal(absent.type, 'absent');
-    assert.match(absent.content, /測試生1 \d\d\/\d\d 函式測試班：缺席/);
+    assert.match(absent.content, /^【點名系統】測試生1 \d\d\/\d\d 函式測試班：缺席，請回覆是否請假。$/);
     assert.deepEqual(absent.deliveries, [{ status: 'skipped' }]);
     assert.equal((await notices(CHILD_B, today))[0].type, 'late');
   });

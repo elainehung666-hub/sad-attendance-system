@@ -128,8 +128,9 @@ insert into public.notifications
   (guardian_id, attendance_change_id, type, content, created_at, read_at, reply_kind, replied_at)
 select s.guardian_id, ch.id,
        case a.status when 'leave' then 'leave_confirm' else a.status end,
-       s.name || ' ' || to_char(a.class_date, 'MM/DD') || ' ' || c.name || '：'
-         || case a.status when 'absent' then '缺席' when 'late' then '遲到' else '請假' end,
+       '【點名系統】' || s.name || ' ' || to_char(a.class_date, 'MM/DD') || ' ' || c.name || '：'
+         || case a.status when 'absent' then '缺席，請回覆是否請假。' when 'late' then '遲到，請家長留意。'
+              else '請假，如資訊有誤請聯絡櫃台。' end,
        a.marked_at,
        -- 超過 3 天的視為家長已讀並回覆
        case when a.class_date < t.d - 3 then a.marked_at + interval '1 hour' end,
@@ -146,10 +147,11 @@ where a.status <> 'present' and a.class_date >= t.d - 14;
 insert into public.notifications (guardian_id, leave_request_id, type, content)
 select s.guardian_id, l.id,
        'leave_' || l.status,
-       s.name || ' ' || to_char(l.class_date, 'MM/DD') || ' 請假'
-         || case l.status when 'approved' then '已核准' else '已退回：' || l.review_note end
+       '【點名系統】' || s.name || ' ' || to_char(l.class_date, 'MM/DD') || ' ' || c.name || ' 請假'
+         || case l.status when 'approved' then '已核准。' else '已退回：' || l.review_note end
 from public.leave_requests l
 join public.students s on s.id = l.student_id
+join public.classes c on c.id = l.class_id
 where l.status in ('approved', 'rejected');
 
 -- 尚無任何 LINE 綁定（步驟 7），選 LINE 的家長記為「略過」

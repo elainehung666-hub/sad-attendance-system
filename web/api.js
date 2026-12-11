@@ -4,7 +4,7 @@
 const SESSION_KEY = 'sad-session';
 
 // code：credentials（帳密錯誤）、rate（嘗試太多次）、expired（登入失效）、
-//       offline（連不上）、noprofile（沒有角色）、server（其他錯誤）
+//       offline（連不上）、noprofile（沒有角色）、rejected（資料庫函式拒絕）、server（其他錯誤）
 export class AppError extends Error {
   constructor(code, detail = '') {
     super(detail || code);
@@ -70,20 +70,43 @@ export function createApi({ url, anonKey, storage }) {
     return refreshing;
   }
 
-  // 讀資料表。憑證快到期先續期；被拒絕（401）就續期後再試一次。
-  async function get(query) {
+  // 帶登入憑證送出請求。憑證快到期先續期；被拒絕（401）就續期後再試一次。
+  async function authed(path, options = {}) {
     if (!load()) throw new AppError('expired');
     if (load().expiresAt - Date.now() < 60_000) await refresh();
-    let result = await send(`/rest/v1/${query}`, { token: load().accessToken });
+    let result = await send(path, { ...options, token: load().accessToken });
     if (result.status === 401) {
       await refresh();
-      result = await send(`/rest/v1/${query}`, { token: load().accessToken });
+      result = await send(path, { ...options, token: load().accessToken });
       if (result.status === 401) {
         clear();
         throw new AppError('expired');
       }
     }
+    return result;
+  }
+
+  // 讀資料表
+  async function get(query) {
+    const result = await authed(`/rest/v1/${query}`);
     if (!result.ok) throw new AppError('server', `讀取資料失敗（${result.status}）`);
+    return result.data;
+  }
+
+  // 伺服器一次最多回 1000 筆，超過就分批讀完。query 要有固定的排序。
+  async function getAll(query) {
+    const rows = [];
+    for (;;) {
+      const page = await get(`${query}&limit=1000&offset=${rows.length}`);
+      rows.push(...page);
+      if (page.length < 1000) return rows;
+    }
+  }
+
+  // 呼叫資料庫函式。被拒絕時 message 是資料庫給的中文原因。
+  async function rpc(name, args = {}) {
+    const result = await authed(`/rest/v1/rpc/${name}`, { method: 'POST', body: args });
+    if (!result.ok) throw new AppError('rejected', result.data?.message ?? `操作失敗（${result.status}）`);
     return result.data;
   }
 
@@ -106,5 +129,5 @@ export function createApi({ url, anonKey, storage }) {
     } catch { /* 清掉本機資料就夠了 */ }
   }
 
-  return { login, logout, profile, get, isLoggedIn: () => load() !== null };
+  return { login, logout, profile, get, getAll, rpc, isLoggedIn: () => load() !== null };
 }
