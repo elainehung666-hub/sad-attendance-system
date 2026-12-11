@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="870" viewBox="0 0 1040 870" font-family="'Microsoft JhengHei','PingFang TC',sans-serif" font-size="14">
+<defs>
+<marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L9,5 L0,10" fill="none" stroke="#222" stroke-width="1.2"/></marker>
+<marker id="solid" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L9,5 L0,10 Z" fill="#222"/></marker>
+<marker id="tri" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,0 L12,7 L0,14 Z" fill="#fff" stroke="#222"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<rect x="10" y="10" width="340" height="850" fill="none" stroke="#222"/>
+<rect x="10" y="10" width="340" height="34" fill="#eef2f7" stroke="#222"/>
+<text x="180" y="27" text-anchor="middle" dominant-baseline="middle" fill="#111" font-weight="bold">家長</text>
+<rect x="350" y="10" width="340" height="850" fill="none" stroke="#222"/>
+<rect x="350" y="10" width="340" height="34" fill="#eef2f7" stroke="#222"/>
+<text x="520" y="27" text-anchor="middle" dominant-baseline="middle" fill="#111" font-weight="bold">系統</text>
+<rect x="690" y="10" width="340" height="850" fill="none" stroke="#222"/>
+<rect x="690" y="10" width="340" height="34" fill="#eef2f7" stroke="#222"/>
+<text x="860" y="27" text-anchor="middle" dominant-baseline="middle" fill="#111" font-weight="bold">櫃台</text>
+<polyline points="180,86 180,104" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<polyline points="180,156 180,220 460,220" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<polyline points="580,220 580,270 240,270 240,274" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<text x="600" y="208" text-anchor="middle" dominant-baseline="middle" fill="#111" font-size="12">否</text>
+<polyline points="50,300 30,300 30,130 50,130" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<polyline points="520,248 520,294" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<text x="536" y="262" text-anchor="middle" dominant-baseline="middle" fill="#111" font-size="12">是</text>
+<polyline points="520,346 520,400 730,400" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<polyline points="860,426 860,462" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<polyline points="800,490 520,490 520,554" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<text x="770" y="478" text-anchor="middle" dominant-baseline="middle" fill="#111" font-size="12">是</text>
+<polyline points="860,518 860,554" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<text x="876" y="534" text-anchor="middle" dominant-baseline="middle" fill="#111" font-size="12">否</text>
+<polyline points="520,606 520,654" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<polyline points="860,606 860,680 650,680" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<polyline points="520,706 520,760 310,760" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<polyline points="180,786 180,817" fill="none" stroke="#222" marker-end="url(#solid)"/>
+<circle cx="180" cy="75" r="11" fill="#222"/>
+<rect x="50" y="104" width="260" height="52" rx="16" fill="#fff" stroke="#222"/>
+<text x="180" y="121" text-anchor="middle" dominant-baseline="middle" fill="#111" >填寫請假</text><text x="180" y="139" text-anchor="middle" dominant-baseline="middle" fill="#111" >（事前申請或回覆缺席通知）</text>
+<path d="M520,192L580,220L520,248L460,220Z" fill="#fff" stroke="#222"/>
+<text x="520" y="220" text-anchor="middle" dominant-baseline="middle" fill="#111" font-size="12">資料有效？</text>
+<rect x="50" y="274" width="260" height="52" rx="16" fill="#fff" stroke="#222"/>
+<text x="180" y="300" text-anchor="middle" dominant-baseline="middle" fill="#111" >查看錯誤原因並修改</text>
+<rect x="390" y="294" width="260" height="52" rx="16" fill="#fff" stroke="#222"/>
+<text x="520" y="320" text-anchor="middle" dominant-baseline="middle" fill="#111" >建立請假單（待審核）</text>
+<rect x="730" y="374" width="260" height="52" rx="16" fill="#fff" stroke="#222"/>
+<text x="860" y="400" text-anchor="middle" dominant-baseline="middle" fill="#111" >查看待審核清單</text>
+<path d="M860,462L920,490L860,518L800,490Z" fill="#fff" stroke="#222"/>
+<text x="860" y="490" text-anchor="middle" dominant-baseline="middle" fill="#111" font-size="12">核准？</text>
+<rect x="390" y="554" width="260" height="52" rx="16" fill="#fff" stroke="#222"/>
+<text x="520" y="571" text-anchor="middle" dominant-baseline="middle" fill="#111" >紀錄改為請假</text><text x="520" y="589" text-anchor="middle" dominant-baseline="middle" fill="#111" >（未點名則點名單預設請假）</text>
+<rect x="730" y="554" width="260" height="52" rx="16" fill="#fff" stroke="#222"/>
+<text x="860" y="580" text-anchor="middle" dominant-baseline="middle" fill="#111" >填寫退回理由</text>
+<rect x="390" y="654" width="260" height="52" rx="16" fill="#fff" stroke="#222"/>
+<text x="520" y="671" text-anchor="middle" dominant-baseline="middle" fill="#111" >通知家長審核結果</text><text x="520" y="689" text-anchor="middle" dominant-baseline="middle" fill="#111" >（訊息中心與 LINE）</text>
+<rect x="50" y="734" width="260" height="52" rx="16" fill="#fff" stroke="#222"/>
+<text x="180" y="760" text-anchor="middle" dominant-baseline="middle" fill="#111" >讀取審核結果</text>
+<circle cx="180" cy="830" r="13" fill="#fff" stroke="#222" stroke-width="1.5"/><circle cx="180" cy="830" r="7" fill="#222"/>
+</svg>

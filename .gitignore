@@ -1,0 +1,14 @@
+# 密鑰與本機設定：一律不進 git
+.env
+.env.*
+!.env.example
+
+# Supabase CLI 的本機暫存
+supabase/.temp/
+supabase/.branches/
+
+# 套件與雜項
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="860" viewBox="0 0 1100 860" font-family="'Microsoft JhengHei','PingFang TC',sans-serif" font-size="14">
+<defs>
+<marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L9,5 L0,10" fill="none" stroke="#222" stroke-width="1.2"/></marker>
+<marker id="solid" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L9,5 L0,10 Z" fill="#222"/></marker>
+<marker id="tri" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,0 L12,7 L0,14 Z" fill="#fff" stroke="#222"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<rect x="230" y="40" width="640" height="800" fill="none" stroke="#222"/>
+<text x="550" y="58" text-anchor="middle" dominant-baseline="middle" fill="#111" font-weight="bold">補習班出缺席與親師通知系統</text>
+<g stroke="#222" fill="none"><circle cx="90" cy="60" r="12"/><path d="M90,72V98M70,82H110M90,98L74,120M90,98L106,120"/></g><text x="90" y="136" text-anchor="middle" dominant-baseline="middle" fill="#111" >使用者</text>
+<g stroke="#222" fill="none"><circle cx="90" cy="300" r="12"/><path d="M90,312V338M70,322H110M90,338L74,360M90,338L106,360"/></g><text x="90" y="376" text-anchor="middle" dominant-baseline="middle" fill="#111" >櫃台</text>
+<g stroke="#222" fill="none"><circle cx="90" cy="660" r="12"/><path d="M90,672V698M70,682H110M90,698L74,720M90,698L106,720"/></g><text x="90" y="736" text-anchor="middle" dominant-baseline="middle" fill="#111" >家長</text>
+<g stroke="#222" fill="none"><circle cx="1010" cy="300" r="12"/><path d="M1010,312V338M990,322H1030M1010,338L994,360M1010,338L1026,360"/></g><text x="1010" y="376" text-anchor="middle" dominant-baseline="middle" fill="#111" >老師</text>
+<g stroke="#222" fill="none"><circle cx="1010" cy="670" r="12"/><path d="M1010,682V708M990,692H1030M1010,708L994,730M1010,708L1026,730"/></g><text x="1010" y="746" text-anchor="middle" dominant-baseline="middle" fill="#111" >LINE 平台</text>
+<polyline points="115,90 285,100" fill="none" stroke="#222" />
+<polyline points="115,325 285,180" fill="none" stroke="#222" />
+<polyline points="115,325 285,245" fill="none" stroke="#222" />
+<polyline points="115,325 285,310" fill="none" stroke="#222" />
+<polyline points="115,325 285,375" fill="none" stroke="#222" />
+<polyline points="115,325 285,440" fill="none" stroke="#222" />
+<polyline points="115,685 285,585" fill="none" stroke="#222" />
+<polyline points="115,685 285,655" fill="none" stroke="#222" />
+<polyline points="115,685 285,725" fill="none" stroke="#222" />
+<polyline points="115,685 285,795" fill="none" stroke="#222" />
+<polyline points="985,325 815,250" fill="none" stroke="#222" />
+<polyline points="985,325 815,330" fill="none" stroke="#222" />
+<polyline points="985,325 495,440" fill="none" stroke="#222" />
+<polyline points="985,700 815,620" fill="none" stroke="#222" />
+<polyline points="985,700 495,795" fill="none" stroke="#222" />
+<polyline points="90,280 90,146" fill="none" stroke="#222" marker-end="url(#tri)"/>
+<polyline points="62,680 24,680 24,80 66,80" fill="none" stroke="#222" marker-end="url(#tri)"/>
+<polyline points="1010,288 1010,16 90,16 90,44" fill="none" stroke="#222" marker-end="url(#tri)"/>
+<polyline points="815,250 845,250 845,560 760,595" fill="none" stroke="#222" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="822" y="470" text-anchor="middle" dominant-baseline="middle" fill="#111" font-size="12">«include»</text>
+<polyline points="495,312 640,597" fill="none" stroke="#222" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="590" y="470" text-anchor="middle" dominant-baseline="middle" fill="#111" font-size="12">«include»</text>
+<polyline points="390,477 390,468" fill="none" stroke="#222" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="438" y="473" text-anchor="middle" dominant-baseline="middle" fill="#111" font-size="12">«extend»</text>
+<polyline points="390,697 390,683" fill="none" stroke="#222" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="438" y="690" text-anchor="middle" dominant-baseline="middle" fill="#111" font-size="12">«extend»</text>
+<ellipse cx="390" cy="100" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="100" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC01 登入／登出</text>
+<ellipse cx="390" cy="180" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="180" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC02 管理班級</text>
+<ellipse cx="390" cy="245" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="245" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC03 管理學生與家長</text>
+<ellipse cx="390" cy="310" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="310" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC04 審核請假</text>
+<ellipse cx="390" cy="440" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="440" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC05 查看儀表板</text>
+<ellipse cx="390" cy="505" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="505" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC06 匯出報表</text>
+<ellipse cx="390" cy="375" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="375" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC07 產生綁定碼</text>
+<ellipse cx="710" cy="250" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="710" y="250" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC08 點名／補登</text>
+<ellipse cx="710" cy="330" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="710" y="330" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC09 查看名單與回覆</text>
+<ellipse cx="390" cy="585" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="585" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC10 查看孩子出缺席</text>
+<ellipse cx="390" cy="655" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="655" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC11 讀取與回覆通知</text>
+<ellipse cx="390" cy="725" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="725" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC12 申請／取消請假</text>
+<ellipse cx="390" cy="795" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="390" y="795" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC13 綁定 LINE</text>
+<ellipse cx="710" cy="620" rx="105" ry="28" fill="#fff" stroke="#222"/>
+<text x="710" y="620" text-anchor="middle" dominant-baseline="middle" fill="#111" >UC14 發送 LINE 通知</text>
+</svg>

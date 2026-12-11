@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>專題文件預覽（階段 0 草稿）</title>
+<style>
+  body { font-family: 'Times New Roman', DFKai-SB, 'BiauKai', serif; line-height: 1.6; max-width: 900px; margin: 0 auto; padding: 24px 16px; color: #111; background: #fff; }
+  article { border-bottom: 3px solid #ccc; padding-bottom: 32px; margin-bottom: 32px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+  th, td { border: 1px solid #888; padding: 4px 8px; vertical-align: top; text-align: left; }
+  th { background: #eef2f7; }
+  img, .mermaid svg { max-width: 100%; height: auto; }
+  blockquote { border-left: 4px solid #d9a400; margin: 0; padding: 4px 12px; background: #fff8e1; }
+  article:first-of-type { background: #fffdf5; }
+</style>
+</head>
+<body>
+<script type="text/markdown">
+# 補習班出缺席與親師通知系統
+
+**系統分析與設計　期末專題報告　115 學年度**
+
+組別：（待填）　　指導老師：（待填）
+
+| 姓名 | 學號 | 修課班級 | 座號 | 負責項目 | 貢獻度 |
+|---|---|---|---|---|---|
+| （本人） | | | | | |
+| 組員 1 | | | | | |
+| 組員 2 | | | | | |
+| 組員 3 | | | | | |
+| 組員 4 | | | | | |
+| 組員 5 | | | | | |
+| 組員 6 | | | | | |
+| 組員 7 | | | | | |
+
+> 定稿前：刪掉沒有用到的列；「負責項目」只寫實際做過的工作。
+
+| 項目 | 內容 |
+|---|---|
+| 展示影片 | （待填，YouTube 不公開或雲端硬碟「知道連結者可檢視」） |
+| GitHub | （待填） |
+| 系統網址 | （待填） |
+| 測試帳號：櫃台 | （待填；只寫在 PDF，不放進 GitHub） |
+| 測試帳號：老師甲／老師乙 | （待填） |
+| 測試帳號：家長甲／家長乙 | （待填） |
+
+## 摘要
+
+中小型補習班與才藝教室常用紙本點名，再由櫃台逐一打電話或傳訊息給家長。紀錄分散、彙整費時，也無法確認家長是否已讀。本專題設計並實作一套網頁系統：老師線上點名後，系統自動通知家長（站內訊息與 LINE），家長可回覆或線上請假，櫃台審核請假並從儀表板掌握出席率與連續缺席。系統以 PostgreSQL 的列層級安全（Row Level Security）在資料庫端區分櫃台、老師與家長的權限。報告內容包含需求分析、UML 各式圖表、資料庫設計、部署架構與操作手冊。
+
+</script>
+<script type="text/markdown">
+# 壹、緒論
+
+## 一、背景介紹
+
+本專題的情境是單一分校的補習班／才藝教室：約 60 名學生、4–5 班、每班 10–15 人，人員包含櫃台行政、授課老師與家長。目前的做法是老師用紙本點名、課後交給櫃台彙整，缺席時由櫃台打電話或用個人 LINE 聯絡家長。
+
+## 二、專題的目的及重要性
+
+| 痛點 | 現況 | 本系統的作法 |
+|---|---|---|
+| 出缺席紀錄管理不易 | 紙本、事後彙整、紀錄分散 | 線上點名直接寫入資料庫，統計自動計算 |
+| 家長溝通效率不佳 | 逐一電話或訊息、無法確認已讀 | 點名後自動通知，可看到已讀與回覆狀態 |
+| 請假流程零散 | 口頭或訊息請假，容易漏記 | 家長線上申請、櫃台審核、點名單自動帶入 |
+
+學童未到班時，家長能否及早知道與安全有關；對補習班而言，完整的出缺席紀錄也是掌握學習狀況與維繫家長信任的依據。
+
+## 三、主要研究問題或目標
+
+研究問題：
+
+1. 如何讓點名、通知、回覆、統計成為一個不需重複輸入的流程？
+2. 如何確保家長只看得到自己孩子的資料、老師只能處理自己的班級？
+3. 如何在免費或低成本的雲端服務上提供上述功能？
+
+目標：
+
+| 編號 | 目標 | 驗收方式 |
+|---|---|---|
+| G1 | 老師送出整班點名後，系統自動產生對應通知 | 功能測試 |
+| G2 | 家長可在站內與 LINE 收到通知並回覆 | 功能測試、實機錄影 |
+| G3 | 三種角色的資料隔離在資料庫端強制執行 | 以 API 直接查詢的隔離測試 |
+| G4 | 點名送出約 3 秒內完成（15 人班級） | 實測計時 |
+| G5 | 不安裝任何軟體即可從網址試用 | 以未安裝開發環境的裝置測試 |
+
+## 四、系統功能簡介
+
+- 帳號登入與角色分流
+- 班級、學生與家長資料管理
+- 老師點名與補登，保留修改歷程
+- 缺席、遲到、請假與更正通知（站內訊息中心、LINE 推播）
+- 家長回覆、線上請假與櫃台審核
+- 出席率、連續缺席提醒、通知追蹤與 CSV 匯出
+
+## 五、系統使用對象
+
+| 角色 | 說明 | 主要工作 |
+|---|---|---|
+| 櫃台／行政 | 管理全校資料 | 班級與學生維護、審核請假、儀表板、產生 LINE 綁定碼 |
+| 老師 | 只負責自己的班級 | 點名、補登、查看家長回覆、班級統計 |
+| 家長 | 只看自己的孩子 | 收通知、回覆、請假、查看紀錄、綁定 LINE |
+
+利害關係人另包含補習班負責人（關心營運與家長滿意度）與學生本人（出缺席紀錄的主體，不直接操作系統）。
+
+## 六、System Request
+
+| 項目 | 內容 |
+|---|---|
+| 專案名稱 | 補習班出缺席與親師通知系統 |
+| 專案發起人（情境設定） | 補習班負責人 |
+| 業務需求 Business Need | 減少人工彙整與逐一聯絡家長的時間，並讓家長即時掌握孩子到班狀況 |
+| 業務需求項目 Business Requirements | 線上點名；自動通知與已讀追蹤；家長回覆與請假審核；角色權限控管；出缺席統計與匯出 |
+| 業務價值 Business Value | 見下方「系統效益」 |
+| 特殊議題與限制 | 學童與家長屬個人資料，展示一律使用虛構資料；使用免費雲端方案與 LINE 免費訊息額度；繳交期限 2027/1/6 |
+
+### 系統效益
+
+**可量化效益（以下為情境假設的估算，不是實測數據）**
+
+假設：60 名學生、每人每週 2 堂，每週共 120 人次；缺席與遲到約占 8%（約 10 人次）；每次電話聯絡 5 分鐘；紙本彙整每週 60 分鐘。
+
+| 工作 | 現況（每週） | 導入後（每週） |
+|---|---|---|
+| 聯絡缺席、遲到學生家長 | 約 50 分鐘 | 系統自動發送，僅需追蹤未讀者 |
+| 紙本彙整出缺席 | 約 60 分鐘 | 0（點名即入庫） |
+
+依此假設，每月約可省下 6–7 小時行政時間。
+
+**非量化效益**
+
+- 家長較早得知孩子是否到班，增加信任感
+- 紀錄可追溯：誰在什麼時間改過哪一筆
+- 降低漏通知與口頭請假漏記的情形
+
+## 七、可行性分析
+
+| 面向 | 評估 |
+|---|---|
+| 技術 | 前端使用原生 HTML／CSS／JavaScript，後端使用 Supabase（PostgreSQL、Auth、Edge Functions），通知使用 LINE Messaging API；皆有公開文件 |
+| 經濟 | 展示規模可使用 Supabase 免費方案、GitHub Pages 與 LINE 輕用量方案（月費 0 元、每月 200 則）。依上述假設加上請假審核結果通知，每月推播量估計約 60–80 則 |
+| 時程 | 2026/12/10 至 2027/1/6，約四週；12/30 起停止新增功能 |
+| 操作 | 使用者只需瀏覽器；家長可用熟悉的 LINE 接收通知 |
+
+</script>
+<script type="text/markdown">
+# 貳、相關技術應用與重要文獻
+
+## 一、相關技術
+
+| 技術 | 說明 | 本專題用途 |
+|---|---|---|
+| Row Level Security（RLS） | PostgreSQL 依登入者限制可讀寫的資料列 | 在資料庫端隔離櫃台、老師、家長 |
+| Supabase | 以 PostgreSQL 為基礎的後端服務，提供 Auth、資料 API、Edge Functions | 登入、資料存取、伺服器端程式 |
+| LINE Messaging API | 透過 LINE 官方帳號收發訊息；以 webhook 接收事件 | 推播通知、帳號綁定 |
+| GitHub Pages | 靜態網站代管 | 部署前端 |
+
+LINE 曾提供的 LINE Notify 已於 2025/3/31 終止服務，官方建議改用 Messaging API，因此本專題不使用 LINE Notify。
+
+依 LINE 台灣自 2026/11/1 起的方案，輕用量月費 0 元、每月 200 則（不可加購）；中用量 1,000 元、3,000 則；高用量 1,400 元、6,000 則（可加購）。以上為未稅價。推播（push）計入則數，回覆（reply）不計。
+
+## 二、市場相關商品比較
+
+資料來自各產品公開網頁，查閱日期 2026/12/11。「未提及」只代表所查網頁沒有寫，不代表產品沒有該功能。
+
+| 比較項目 | GAUSS PRO | CARE（奕奇數位） | ACTGSYS 藍圖思維 | 紙本＋電話／LINE（現況） | 本系統 |
+|---|---|---|---|---|---|
+| 點名方式 | 刷卡到班、老師補登 | 刷卡、點名表、指紋、QR Code、人臉辨識 | 有提及點名，方式未提及 | 紙本 | 老師線上點名 |
+| LINE 家長通知 | 有 | 有 | 有 | 人工傳送 | 有 |
+| 家長線上請假 | 有 | 有 | 未提及 | 口頭或訊息 | 有 |
+| 請假審核 | 未提及 | 有 | 未提及 | 無固定流程 | 有 |
+| 角色權限 | 有（主任、櫃台／老師、家長） | 未提及 | 未提及 | 無 | 有（資料庫端強制） |
+| 排課／收費 | 有 | 有排課，收費未提及 | 有 | 人工 | **無** |
+| 公開價格 | 每月 699 元起 | 未提及 | 導入費 5 萬元起，另有每月維運費 | 人工成本 | 專題作品，未定價 |
+
+| 對象 | 優點 | 缺點／限制（相對本專題情境） |
+|---|---|---|
+| GAUSS PRO | 功能完整，含收費、薪資、排課 | 有月費；功能多，小型教室需學習 |
+| CARE | 點名方式多樣，整合 LINE | 公開網頁未列價格；刷卡、指紋等方式需要設備 |
+| ACTGSYS | 可客製與串接 | 導入費用與期程較高 |
+| 現況做法 | 不需系統成本 | 耗時、紀錄分散、無法確認已讀 |
+| 本系統 | 聚焦點名到回覆的流程；權限在資料庫端控管；免費方案即可運行 | 沒有排課、收費、刷卡；僅支援單一分校 |
+
+來源：
+
+1. GAUSS PRO：https://gausspro.edutaiwan.org/ 、https://gausspro.edutaiwan.org/index_v18full.php
+2. CARE：https://blog.careapp.cc/cramschool-order-system/ （廠商部落格，2025/3/2）
+3. ACTGSYS：https://actgsys.com/zh/industries/education
+4. LINE 方案：https://tw.linebiz.com/column/LINEOA-2026-Price-Plan/
+5. LINE 訊息計費：https://developers.line.biz/en/docs/messaging-api/pricing/
+6. LINE Notify 終止公告：https://notify-bot.line.me/closing-announce
+7. Supabase 專案暫停規定：https://supabase.com/docs/guides/platform/free-project-pausing
+
+## 三、功能性需求（Functional Requirements）
+
+| 編號 | 角色 | 需求 |
+|---|---|---|
+| FR-01 | 全部 | 帳號登入、登出，依角色進入對應畫面 |
+| FR-02 | 全部 | 未登入只看得到登入頁；登入過期提示重新登入 |
+| FR-10 | 櫃台 | 班級總覽；新增、修改、停用班級 |
+| FR-11 | 櫃台 | 學生與家長名單，依班級篩選、依姓名搜尋 |
+| FR-12 | 櫃台 | 新增學生連同家長：姓名、年級、班級（可複選）、家長姓名、關係、電話（09xx-xxx-xxx）、通知管道 |
+| FR-13 | 櫃台 | 全校儀表板與月報表 CSV |
+| FR-14 | 櫃台 | 追蹤通知狀態與連續缺席 |
+| FR-15 | 櫃台 | 產生家長的 LINE 綁定碼 |
+| FR-16 | 櫃台 | 修改、停用學生與家長資料 |
+| FR-17 | 櫃台 | 審核請假（核准／退回並填理由） |
+| FR-20 | 老師 | 只看自己的班級、課表、學生 |
+| FR-21 | 老師 | 點名：出席／缺席／請假／遲到；預設全部出席，已核准請假者預設請假；一次送出整班 |
+| FR-22 | 老師 | 同班級＋日期＋學生只有一筆；可補登修改並保留歷程 |
+| FR-23 | 老師 | 查看家長讀取與回覆狀態 |
+| FR-24 | 老師 | 自己班級的統計與匯出 |
+| FR-30 | 家長 | 查看自己孩子的課程、每週出席率、出缺席紀錄 |
+| FR-31 | 家長 | 訊息中心收通知，打開即標記已讀 |
+| FR-32 | 家長 | 缺席通知可回覆「已知悉」或提出請假；其他通知回覆「已知悉」 |
+| FR-33 | 家長 | 綁定 LINE 後在 LINE 收到通知 |
+| FR-34 | 家長 | 事前線上請假；審核前可取消 |
+
+## 四、非功能性需求（Non-Functional Requirements）
+
+| 編號 | 類別 | 要求 |
+|---|---|---|
+| NFR-01 | 安全 | 每張資料表啟用 RLS；權限不能只靠前端隱藏按鈕 |
+| NFR-02 | 安全 | 伺服器金鑰與 LINE 密鑰不進前端、不進版本庫；LINE webhook 驗證簽章 |
+| NFR-03 | 隱私 | 只用虛構資料；最小蒐集、依角色存取 |
+| NFR-04 | 效能 | 15 人班級點名送出約 3 秒內完成 |
+| NFR-05 | 可用性 | 繁體中文、手機寬度可用、深色模式、鍵盤焦點可見、字型使用粉圓（Huninn） |
+| NFR-06 | 可用性 | 錯誤與空狀態說明原因與下一步；按鈕寫明動作 |
+| NFR-07 | 顯示 | 出席／請假次數綠色、遲到／缺席紅色、0 為灰色；出席率 ≥50% 綠、<50% 紅；連續缺席紅色外框 |
+| NFR-08 | 時區 | Asia/Taipei；上課日期用 date，時間戳用 timestamptz |
+| NFR-09 | 可靠 | LINE 推播失敗不影響點名儲存，失敗原因可查、可重送 |
+| NFR-10 | 部署 | 公開網址在成績公布前可連線 |
+| NFR-11 | 可維護 | 程式簡單、有註解；資料庫以 migration 檔管理，可一次重建 |
+
+## 五、商業規則
+
+| 編號 | 規則 |
+|---|---|
+| BR-01 | 點名送出時，缺席、遲到、請假產生通知；出席不產生（BR-16 例外） |
+| BR-02 | 只有狀態改變時才產生通知，一次改變只發一次 |
+| BR-03 | 重複送出相同狀態，不產生修改紀錄與通知 |
+| BR-04 | 家長的請假（事前申請或回覆缺席通知）一律建立「待審核」請假單 |
+| BR-05 | 請假原因：生病／家庭事務／學校活動，或自填文字，兩者至少一項 |
+| BR-06 | 出席率＝（出席＋遲到）÷ 應到堂數；請假計入應到、不計入出席 |
+| BR-07 | 連續缺席：從最近一堂往回只累計「缺席」，≥2 次列入提醒 |
+| BR-08 | 統計月份採日曆月 |
+| BR-09 | 一週為週一至週日 |
+| BR-10 | 點名日期不可晚於今天；非上課日顯示提醒但可點名 |
+| BR-11 | 請假核准後：該日紀錄若為「缺席」改為「請假」；尚未點名則點名單預設「請假」 |
+| BR-12 | 請假退回須填理由，出缺席紀錄不變 |
+| BR-13 | 學生只出現在入班日（含）之後的點名單 |
+| BR-14 | 班級名稱不重複、至少一個上課日、結束時間晚於開始 |
+| BR-15 | LINE 綁定碼只能使用一次，24 小時內有效 |
+| BR-16 | 紀錄改回「出席」且先前發過通知時，發更正通知 |
+| BR-17 | 已有核准請假單的當日，點名為「請假」不重複發請假確認 |
+
+</script>
+<script type="text/markdown">
+# 參、系統概要設計
+
+## 一、工具和技術選擇
+
+| 層 | 選擇 | 理由 |
+|---|---|---|
+| 前端 | 原生 HTML／CSS／JavaScript | 不需建置工具，可直接部署為靜態網站 |
+| 後端 | Supabase（PostgreSQL、Auth、資料 API、Edge Functions） | 登入與資料庫整合，權限可用 RLS 在資料庫端強制 |
+| 通知 | LINE Messaging API | 家長常用；LINE Notify 已終止 |
+| 部署 | GitHub Pages＋Supabase 雲端專案 | 免費方案、有公開網址 |
+| 本機開發 | Docker＋Supabase CLI | 不影響雲端資料即可測試 |
+
+## 二、系統架構圖
+
+```mermaid
+flowchart LR
+  D([櫃台]) --> F
+  T([老師]) --> F
+  P([家長]) --> F
+  F["前端網頁<br/>GitHub Pages"] -->|帳號密碼| A["Supabase Auth"]
+  F -->|查詢與 RPC| DB[("PostgreSQL<br/>＋RLS")]
+  F -->|要求推播| E1["Edge Function<br/>line-push"]
+  E1 --> DB
+  E1 -->|推播| L["LINE Messaging API"]
+  L -->|webhook| E2["Edge Function<br/>line-webhook"]
+  E2 --> DB
+  L --> P
+```
+
+## 三、使用案例圖、活動圖、類別圖
+
+### 使用案例圖
+
+![使用案例圖](diagrams/use-case.svg)
+
+### 使用案例清單
+
+| 編號 | 名稱 | 主要參與者 | 摘要 |
+|---|---|---|---|
+| UC01 | 登入／登出 | 櫃台、老師、家長 | 依角色進入對應畫面 |
+| UC02 | 管理班級 | 櫃台 | 新增、修改、停用班級與上課日 |
+| UC03 | 管理學生與家長 | 櫃台 | 新增、查詢、修改、停用 |
+| UC04 | 審核請假 | 櫃台 | 核准或退回家長的請假 |
+| UC05 | 查看儀表板 | 櫃台、老師 | 出席率、連續缺席、通知追蹤（老師限自己班級） |
+| UC06 | 匯出報表 | 櫃台、老師 | 擴充 UC05，匯出 CSV |
+| UC07 | 產生 LINE 綁定碼 | 櫃台 | 產生一次性綁定碼交給家長 |
+| UC08 | 點名／補登 | 老師 | 送出整班出缺席 |
+| UC09 | 查看名單與回覆狀態 | 老師 | 查看自己班級學生與家長回覆 |
+| UC10 | 查看孩子出缺席 | 家長 | 課程、出席率、紀錄 |
+| UC11 | 讀取與回覆通知 | 家長 | 打開即已讀；回覆已知悉 |
+| UC12 | 申請／取消請假 | 家長 | 事前申請，或從缺席通知提出 |
+| UC13 | 綁定 LINE | 家長、LINE 平台 | 在 LINE 聊天室輸入綁定碼 |
+| UC14 | 發送 LINE 通知 | LINE 平台 | 被 UC04、UC08 包含 |
+
+### 使用案例描述
+
+**UC01 登入**
+
+| 欄位 | 內容 |
+|---|---|
+| 前置條件 | 帳號已建立 |
+| 主要流程 | 1. 輸入帳號密碼　2. 系統驗證　3. 讀取角色　4. 進入該角色首頁 |
+| 例外流程 | 帳密錯誤：顯示原因並可重試；登入過期：提示重新登入 |
+| 後置條件 | 使用者只能存取其角色允許的資料 |
+
+**UC04 審核請假**
+
+| 欄位 | 內容 |
+|---|---|
+| 前置條件 | 櫃台已登入；有待審核的請假單 |
+| 主要流程 | 1. 查看待審核清單　2. 選擇請假單　3. 核准　4. 系統更新出缺席紀錄　5. 通知家長結果 |
+| 替代流程 | 退回：填寫理由，紀錄不變，通知家長 |
+| 例外流程 | 家長已取消或他人已審核：顯示目前狀態，不重複處理 |
+| 後置條件 | 請假單為已核准或已退回，記錄審核者與時間 |
+
+**UC08 點名／補登**
+
+| 欄位 | 內容 |
+|---|---|
+| 前置條件 | 老師已登入；班級屬於該老師 |
+| 主要流程 | 1. 選班級與日期　2. 系統列出名單（預設出席，已核准請假者預設請假）　3. 調整狀態　4. 送出整班　5. 系統儲存並產生通知　6. 推播 LINE |
+| 替代流程 | 補登：載入既有紀錄供修改，只有改變的紀錄寫入歷程 |
+| 例外流程 | 未來日期：拒絕；非上課日：提醒後可繼續；LINE 推播失敗：紀錄仍儲存，失敗原因寫入發送紀錄 |
+| 後置條件 | 每位學生該日最多一筆紀錄 |
+
+**UC11 讀取與回覆通知**
+
+| 欄位 | 內容 |
+|---|---|
+| 前置條件 | 家長已登入；有通知 |
+| 主要流程 | 1. 打開訊息中心　2. 系統標記已讀　3. 家長按「已知悉」 |
+| 擴充點 | 缺席通知可改選「請假」，執行 UC12 |
+| 例外流程 | 通知不屬於本人：資料庫拒絕 |
+| 後置條件 | 老師與櫃台看得到已讀與回覆狀態 |
+
+**UC12 申請／取消請假**
+
+| 欄位 | 內容 |
+|---|---|
+| 前置條件 | 家長已登入；學生為自己的孩子且在該班 |
+| 主要流程 | 1. 選孩子、班級、日期　2. 選原因或填寫說明　3. 送出　4. 系統建立待審核請假單 |
+| 替代流程 | 取消：僅限待審核狀態 |
+| 例外流程 | 同班同日已有待審核或已核准的請假單：拒絕並顯示原因 |
+| 後置條件 | 櫃台可在待審核清單看到 |
+
+**UC13 綁定 LINE**
+
+| 欄位 | 內容 |
+|---|---|
+| 前置條件 | 家長已加官方帳號好友；櫃台已產生綁定碼 |
+| 主要流程 | 1. 家長在聊天室傳送綁定碼　2. LINE 呼叫 webhook　3. 驗證簽章與綁定碼　4. 建立綁定　5. 回覆成功訊息 |
+| 例外流程 | 簽章錯誤：拒絕請求；綁定碼過期或已使用：回覆失敗原因 |
+| 後置條件 | 之後的通知同時推播到該 LINE 帳號 |
+
+### 活動圖：點名與通知
+
+![點名與通知活動圖](diagrams/activity-attendance.svg)
+
+### 活動圖：請假申請與審核
+
+![請假活動圖](diagrams/activity-leave.svg)
+
+### 類別圖
+
+```mermaid
+classDiagram
+  direction LR
+  class Profile {
+    +UUID id
+    +Role role
+    +String displayName
+    +signIn()
+    +signOut()
+  }
+  class Teacher {
+    +String name
+    +String subject
+    +submitAttendance()
+  }
+  class Guardian {
+    +String name
+    +String relation
+    +String phone
+    +ContactPref contactPref
+    +requestLeave()
+    +replyNotification()
+  }
+  class Student {
+    +String name
+    +String grade
+    +Date enrolledDate
+    +Boolean isActive
+    +attendanceRate()
+    +consecutiveAbsences()
+  }
+  class ClassGroup {
+    +String name
+    +String room
+    +Time startTime
+    +Time endTime
+    +Boolean isActive
+  }
+  class Enrollment {
+    +Date joinedOn
+    +Date leftOn
+  }
+  class Attendance {
+    +Date classDate
+    +AttendanceStatus status
+    +DateTime markedAt
+    +changeStatus()
+  }
+  class AttendanceChange {
+    +AttendanceStatus oldStatus
+    +AttendanceStatus newStatus
+    +DateTime changedAt
+  }
+  class LeaveRequest {
+    +Date classDate
+    +String reason
+    +LeaveStatus status
+    +approve()
+    +reject()
+    +cancel()
+  }
+  class Notification {
+    +NotificationType type
+    +String content
+    +DateTime readAt
+    +DateTime repliedAt
+    +markRead()
+    +acknowledge()
+  }
+  class Delivery {
+    +Channel channel
+    +DeliveryStatus status
+    +String error
+    +send()
+    +retry()
+  }
+  class LineLink {
+    +String lineUserId
+    +DateTime linkedAt
+  }
+  class BindingCode {
+    +String codeHash
+    +DateTime expiresAt
+    +redeem()
+  }
+
+  Profile <|-- Teacher
+  Profile <|-- Guardian
+  Teacher "1" --> "0..*" ClassGroup : 授課
+  Guardian "1" --> "1..*" Student : 監護
+  Student "1" --> "0..*" Enrollment
+  ClassGroup "1" --> "0..*" Enrollment
+  Enrollment "1" --> "0..*" Attendance
+  Attendance "1" *-- "1..*" AttendanceChange
+  Enrollment "1" --> "0..*" LeaveRequest
+  AttendanceChange "1" --> "0..1" Notification : 觸發
+  LeaveRequest "1" --> "0..*" Notification : 審核結果
+  Notification "1" *-- "0..*" Delivery
+  Guardian "1" --> "0..*" Notification : 收件
+  Guardian "1" --> "0..1" LineLink
+  Guardian "1" --> "0..*" BindingCode
+```
+
+類別圖中的 `Profile`／`Teacher`／`Guardian` 繼承關係，在資料庫以「共用 `profiles` 資料表＋一對一關聯」實作。櫃台沒有額外屬性，以 `Profile.role = desk` 表示。
+
+## 四、循序圖
+
+### 點名與通知
+
+```mermaid
+sequenceDiagram
+  actor T as 老師
+  participant UI as 前端網頁
+  participant DB as 資料庫 RPC
+  participant EF as line-push
+  participant L as LINE API
+  actor P as 家長
+  T->>UI: 標記出缺席並送出
+  UI->>DB: submit_attendance(班級, 日期, 名單)
+  DB->>DB: 檢查角色與班級擁有權
+  alt 檢查不通過
+    DB-->>UI: 拒絕並回傳原因
+  else 通過
+    DB->>DB: 寫入紀錄、修改歷程、通知、待發送紀錄
+    DB-->>UI: 回傳結果
+    UI-->>T: 顯示送出成功
+    UI->>EF: 要求推播（附登入憑證）
+    EF->>DB: 讀取待發送紀錄與 LINE 綁定
+    loop 每一則待發送
+      EF->>L: push 訊息
+      L-->>EF: 成功或失敗
+      EF->>DB: 更新發送狀態
+    end
+    L-->>P: LINE 收到通知
+  end
+```
+
+### 回覆請假與審核
+
+```mermaid
+sequenceDiagram
+  actor P as 家長
+  participant UI as 前端網頁
+  participant DB as 資料庫 RPC
+  actor S as 櫃台
+  participant EF as line-push
+  P->>UI: 打開缺席通知
+  UI->>DB: mark_notifications_read()
+  P->>UI: 選擇請假並填原因
+  UI->>DB: request_leave(...)
+  DB->>DB: 檢查是否為自己的孩子、是否重複
+  DB-->>UI: 請假單「待審核」
+  S->>UI: 開啟待審核清單
+  UI->>DB: 查詢待審核請假
+  S->>UI: 核准
+  UI->>DB: review_leave(編號, 核准)
+  DB->>DB: 缺席改為請假、寫歷程、建立結果通知
+  DB-->>UI: 完成
+  UI->>EF: 要求推播
+  EF-->>P: LINE 收到審核結果
+```
+
+### LINE 綁定
+
+```mermaid
+sequenceDiagram
+  actor S as 櫃台
+  participant DB as 資料庫
+  actor P as 家長
+  participant L as LINE 平台
+  participant W as line-webhook
+  S->>DB: create_binding_code(家長)
+  DB-->>S: 綁定碼（只顯示一次，資料庫僅存雜湊）
+  S-->>P: 交付綁定碼
+  P->>L: 加好友並傳送綁定碼
+  L->>W: webhook（含 x-line-signature）
+  W->>W: 驗證簽章
+  alt 簽章錯誤
+    W-->>L: 401 拒絕
+  else 簽章正確
+    W->>DB: 比對雜湊、效期、是否已使用
+    alt 有效
+      W->>DB: 建立 line_links、標記已使用
+      W->>L: reply「綁定成功」
+    else 無效
+      W->>L: reply「綁定碼無效或已過期」
+    end
+    L-->>P: 顯示回覆
+  end
+```
+
+## 五、ER 模型圖
+
+```mermaid
+erDiagram
+  profiles ||--o| teachers : "登入身分"
+  profiles ||--o| guardians : "登入身分"
+  teachers ||--o{ classes : "授課"
+  classes ||--|{ class_weekdays : "上課日"
+  guardians ||--o{ students : "監護"
+  classes ||--o{ enrollments : "有"
+  students ||--o{ enrollments : "選課"
+  enrollments ||--o{ attendance : "每堂紀錄"
+  attendance ||--|{ attendance_changes : "修改歷程"
+  enrollments ||--o{ leave_requests : "請假"
+  attendance_changes ||--o| notifications : "觸發"
+  leave_requests ||--o{ notifications : "審核結果"
+  guardians ||--o{ notifications : "收件"
+  notifications ||--o{ deliveries : "發送紀錄"
+  guardians ||--o| line_links : "LINE 綁定"
+  guardians ||--o{ binding_codes : "綁定碼"
+
+  profiles {
+    uuid id PK
+    text role
+    text display_name
+  }
+  teachers {
+    uuid id PK
+    uuid user_id FK
+    text name
+    text subject
+  }
+  guardians {
+    uuid id PK
+    uuid user_id FK
+    text name
+    text relation
+    text phone
+    text contact_pref
+  }
+  students {
+    uuid id PK
+    uuid guardian_id FK
+    text name
+    text grade
+    date enrolled_date
+    boolean is_active
+  }
+  classes {
+    uuid id PK
+    uuid teacher_id FK
+    text name UK
+    text room
+    time start_time
+    time end_time
+    boolean is_active
+  }
+  class_weekdays {
+    uuid class_id PK, FK
+    int weekday PK
+  }
+  enrollments {
+    uuid class_id PK, FK
+    uuid student_id PK, FK
+    date joined_on
+    date left_on
+  }
+  attendance {
+    uuid id PK
+    uuid class_id FK
+    uuid student_id FK
+    date class_date
+    text status
+    uuid marked_by FK
+    timestamptz marked_at
+    timestamptz modified_at
+    text note
+  }
+  attendance_changes {
+    uuid id PK
+    uuid attendance_id FK
+    text old_status
+    text new_status
+    uuid changed_by FK
+    timestamptz changed_at
+    text source
+  }
+  leave_requests {
+    uuid id PK
+    uuid class_id FK
+    uuid student_id FK
+    date class_date
+    text reason
+    text detail
+    text source
+    text status
+    uuid submitted_by FK
+    timestamptz submitted_at
+    uuid reviewed_by FK
+    timestamptz reviewed_at
+    text review_note
+  }
+  notifications {
+    uuid id PK
+    uuid guardian_id FK
+    uuid attendance_change_id FK
+    uuid leave_request_id FK
+    text type
+    text content
+    timestamptz created_at
+    timestamptz read_at
+    text reply_kind
+    text reply_text
+    timestamptz replied_at
+  }
+  deliveries {
+    uuid id PK
+    uuid notification_id FK
+    text channel
+    text status
+    text error
+    timestamptz sent_at
+  }
+  line_links {
+    uuid guardian_id PK, FK
+    text line_user_id UK
+    timestamptz linked_at
+  }
+  binding_codes {
+    uuid id PK
+    uuid guardian_id FK
+    text code_hash
+    timestamptz expires_at
+    timestamptz used_at
+  }
+```
+
+### 資料字典
+
+| 資料表 | 欄位 | 限制 |
+|---|---|---|
+| `profiles` | id、role（desk／teacher／guardian）、display_name | PK＝auth.users.id；使用者不可修改 role |
+| `teachers` | id、user_id、name、subject | user_id 唯一 |
+| `guardians` | id、user_id、name、relation、phone、contact_pref（line／sms／web） | 電話格式檢查 |
+| `students` | id、name、grade、guardian_id、enrolled_date、is_active | FK→guardians |
+| `classes` | id、name、teacher_id、room、start_time、end_time、is_active | name 唯一；end_time > start_time |
+| `class_weekdays` | class_id、weekday（1–7） | PK(class_id, weekday) |
+| `enrollments` | class_id、student_id、joined_on、left_on | PK(class_id, student_id) |
+| `attendance` | id、class_id、student_id、class_date、status（present／absent／leave／late）、marked_by、marked_at、modified_at、note | 唯一(class_id, student_id, class_date)；FK→enrollments |
+| `attendance_changes` | id、attendance_id、old_status（首次為空）、new_status、changed_by、changed_at、source（roll_call／leave_approval） | 只新增不修改 |
+| `leave_requests` | id、class_id、student_id、class_date、reason、detail、source（advance／reply）、status（pending／approved／rejected／cancelled）、submitted_by、submitted_at、reviewed_by、reviewed_at、review_note | 同班同生同日最多一筆 pending 或 approved；reason、detail 至少一項 |
+| `notifications` | id、guardian_id、type（absent／late／leave_confirm／correction／leave_approved／leave_rejected）、attendance_change_id、leave_request_id、content、created_at、read_at、reply_kind、reply_text、replied_at | 兩個來源欄位恰有一個有值；同一來源同一類型只一筆 |
+| `deliveries` | id、notification_id、channel、status（pending／sent／failed／skipped）、error、sent_at | FK→notifications |
+| `line_links` | guardian_id、line_user_id、linked_at | line_user_id 唯一 |
+| `binding_codes` | id、guardian_id、code_hash、expires_at、used_at | 一次性、24 小時 |
+
+### 正規化說明
+
+| 正規化 | 作法 |
+|---|---|
+| 第一正規化 | 雛形中學生的 `class_ids` 陣列拆成 `enrollments`；班級的上課日陣列拆成 `class_weekdays` |
+| 第二正規化 | `enrollments` 的 joined_on、left_on 取決於（班級, 學生）整組主鍵；班級名稱、學生姓名各留在自己的資料表 |
+| 第三正規化 | 家長電話、稱呼放在 `guardians`，不重複放在學生；出席率與連續缺席由查詢計算，不另存欄位 |
+
+### 權限矩陣（RLS）
+
+| 資料 | 櫃台 | 老師 | 家長 | 未登入 |
+|---|---|---|---|---|
+| 班級、上課日 | 讀寫 | 讀自己的班 | 讀孩子的班 | 無 |
+| 學生、選課 | 讀寫 | 讀自己班 | 讀自己的孩子 | 無 |
+| 家長資料 | 讀寫 | 僅稱呼、關係、通知管道 | 讀自己 | 無 |
+| 出缺席 | 讀 | 讀寫自己的班（經 RPC） | 讀自己的孩子 | 無 |
+| 通知 | 讀 | 讀自己班 | 讀自己的；已讀與回覆經 RPC | 無 |
+| 請假 | 讀、審核（經 RPC） | 讀自己班 | 讀自己的；新增與取消經 RPC | 無 |
+| LINE 綁定與綁定碼 | 產生綁定碼 | 無 | 讀自己的綁定狀態 | 無 |
+
+RLS 只能限制資料列，不能限制欄位，因此老師查看家長稱呼改用只回傳允許欄位的函式。
+
+### 資料庫函式（RPC）
+
+| 函式 | 呼叫者 | 單一交易內的動作 |
+|---|---|---|
+| `submit_attendance` | 老師 | 寫整班紀錄與修改歷程、產生通知與待發送紀錄 |
+| `mark_notifications_read` | 家長 | 將自己的通知標記已讀 |
+| `acknowledge_notification` | 家長 | 回覆已知悉 |
+| `request_leave`／`cancel_leave` | 家長 | 建立或取消請假單 |
+| `review_leave` | 櫃台 | 核准或退回、必要時改紀錄、產生通知 |
+| `create_class`／`update_class` | 櫃台 | 班級與上課日 |
+| `create_student_with_guardian`／`update_student` | 櫃台 | 家長、學生、選課 |
+| `create_binding_code` | 櫃台 | 產生綁定碼，只存雜湊 |
+| `class_guardian_contacts` | 老師 | 回傳自己班級的家長稱呼與通知管道 |
+
+函式在內部檢查呼叫者角色與資料擁有權，固定 `search_path`，並撤銷未登入者的執行權。
+
+## 六、部署圖
+
+![部署圖](diagrams/deployment.svg)
+
+## 七、狀態圖
+
+### 出缺席紀錄
+
+```mermaid
+stateDiagram-v2
+  state "未點名" as none
+  state "出席" as present
+  state "缺席" as absent
+  state "遲到" as late
+  state "請假" as leave
+  [*] --> none
+  none --> present : 老師送出
+  none --> absent : 老師送出
+  none --> late : 老師送出
+  none --> leave : 老師送出
+  present --> absent : 老師補登
+  absent --> present : 老師補登（發更正通知）
+  present --> late : 老師補登
+  late --> present : 老師補登（發更正通知）
+  absent --> leave : 請假核准或老師補登
+  leave --> present : 老師補登（發更正通知）
+```
+
+老師補登時可在四種狀態間任意修改，圖中只畫出常見轉換。
+
+### 請假單
+
+```mermaid
+stateDiagram-v2
+  state "待審核" as pending
+  state "已核准" as approved
+  state "已退回" as rejected
+  state "已取消" as cancelled
+  [*] --> pending : 家長送出
+  pending --> approved : 櫃台核准
+  pending --> rejected : 櫃台退回（附理由）
+  pending --> cancelled : 家長取消
+  approved --> [*]
+  rejected --> [*]
+  cancelled --> [*]
+```
+
+### 通知
+
+```mermaid
+stateDiagram-v2
+  state "已發送" as sent
+  state "已讀" as read
+  state "已回覆" as replied
+  [*] --> sent : 建立通知
+  sent --> read : 家長打開
+  read --> replied : 已知悉或提出請假
+  replied --> [*]
+```
+
+### LINE 發送紀錄
+
+```mermaid
+stateDiagram-v2
+  state "待發送" as pending
+  state "已送出" as sent
+  state "失敗" as failed
+  state "略過" as skipped
+  [*] --> pending : 建立通知
+  pending --> sent : LINE 回應成功
+  pending --> failed : LINE 回應錯誤
+  failed --> pending : 重送
+  pending --> skipped : 家長未綁定
+```
+
+## 八、甘特圖
+
+```mermaid
+gantt
+  title 專題時程（2026/12/10 – 2027/1/6）
+  dateFormat YYYY-MM-DD
+  axisFormat %m/%d
+  section 分析設計
+  需求與設計文件草稿 :a1, 2026-12-10, 4d
+  範圍確認 :a2, after a1, 2d
+  section 實作
+  本機資料庫與資料表 :b1, 2026-12-13, 4d
+  權限、登入、資料庫函式 :b2, 2026-12-17, 4d
+  前端串接 :b3, 2026-12-19, 4d
+  上雲端 :b4, 2026-12-22, 2d
+  LINE 通知 :b5, 2026-12-24, 4d
+  section 測試與交付
+  隔離與流程測試 :c1, 2026-12-26, 4d
+  停止新增功能 :milestone, m1, 2026-12-30, 0d
+  操作手冊與截圖 :c2, 2026-12-30, 4d
+  影片錄製 :c3, 2027-01-02, 3d
+  最後檢查與上傳 :c4, 2027-01-05, 1d
+  繳交期限 :milestone, m2, 2027-01-06, 0d
+```
+
+</script>
+<script type="text/markdown">
+# 肆、系統開發工具與使用環境
+
+## 一、開發工具介紹
+
+| 工具 | 版本（開發機） | 用途 |
+|---|---|---|
+| Docker | 29.10.1 | 執行本機 Supabase |
+| Node.js／npm | 26.15.0／11.21.3 | 執行 Supabase CLI（npx） |
+| Git | 2.56.1 | 版本控制 |
+| Supabase CLI | 3.5.0（專案開發相依套件，以 `npx supabase` 執行） | 本機資料庫、migration、部署 |
+| Claude Code | — | AI 輔助開發（vibe coding，經授課老師同意） |
+
+## 二、運行環境要求
+
+| 對象 | 要求 |
+|---|---|
+| 一般使用者 | 近期版本的 Chrome、Edge 或 Safari；網路連線；不需安裝軟體 |
+| 家長（LINE 通知） | LINE App，並加入官方帳號好友 |
+| 開發者 | Windows 11、Docker Desktop、Node.js、Git |
+| 雲端 | Supabase 專案、GitHub Pages、LINE 官方帳號與 Messaging API channel |
+
+</script>
+<script type="text/markdown">
+# 伍、系統實作及實驗結果
+
+> 本章在系統完成後填寫。下面是章節骨架與已能先寫的限制。
+
+## 一、系統功能描述
+
+（待階段 5 後依實際畫面撰寫，附各角色操作截圖。）
+
+## 系統啟動與操作手冊
+
+（待撰寫：線上網址使用步驟、本機啟動步驟、各角色操作流程與截圖。）
+
+## 二、實作成果的評估
+
+| 測試項目 | 預期結果 | 實測結果 |
+|---|---|---|
+| 家長甲查詢家長乙的孩子、通知、電話（直接呼叫 API） | 查不到 | 待測 |
+| 老師甲讀寫老師乙的班級 | 被拒絕 | 待測 |
+| 未登入讀取資料表或呼叫 RPC | 被拒絕 | 待測 |
+| 使用者把自己的角色改成櫃台 | 被拒絕 | 待測 |
+| 同班同日重複送出點名 | 不產生重複紀錄與通知 | 待測 |
+| 點名缺席 → 家長收到 → 申請請假 → 櫃台核准 → 老師看到「請假」 | 流程完成且出席率正確 | 待測 |
+| 偽造簽章的 LINE webhook | 被拒絕 | 待測 |
+| 綁定碼過期或重複使用 | 失敗 | 待測 |
+| 版本庫歷史搜尋密鑰 | 找不到 | 待測 |
+| 15 人班級點名送出時間 | 約 3 秒內 | 待測 |
+
+## 三、與其他相關技術應用的比較
+
+（以第貳章的比較表為底，依實作結果補充優缺點。）
+
+## 特殊議題或限制（Special Issues or Constraints）
+
+| 項目 | 說明 | 因應 |
+|---|---|---|
+| 免費雲端專案暫停 | Supabase 免費專案 7 天內活動過低會暫停 | 成績公布前定期存取，並檢查通知信 |
+| LINE 免費額度 | 輕用量每月 200 則且不可加購，用完後推播會失敗 | 保留站內訊息中心；記錄失敗原因 |
+| 個人資料 | 學童與家長資料敏感 | 展示只用虛構資料；依角色最小揭露 |
+| 單一聯絡家長 | 一位學生只通知一位家長 | 列為未來發展 |
+| 離線使用 | 無網路時無法點名 | 列為未來發展 |
+
+# 陸、結論及未來發展
+
+（結論待實作完成後撰寫。）
+
+未來發展方向：
+
+- 一位學生支援多位聯絡家長
+- 離線點名後同步
+- 自動寄送帳號邀請信
+- 排課、繳費、補課安排
+- 多分校支援
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+  for (const src of document.querySelectorAll('script[type="text/markdown"]')) {
+    const article = document.createElement('article');
+    article.innerHTML = marked.parse(src.textContent);
+    document.body.insertBefore(article, src);
+  }
+  for (const code of document.querySelectorAll('code.language-mermaid')) {
+    const div = document.createElement('div');
+    div.className = 'mermaid';
+    div.textContent = code.textContent;
+    code.parentElement.replaceWith(div);
+  }
+  mermaid.initialize({ startOnLoad: false, theme: 'neutral' });
+  mermaid.run().finally(() => { document.body.dataset.rendered = 'done'; });
+</script>
+</body>
+</html>
