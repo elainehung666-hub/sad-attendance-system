@@ -31,7 +31,8 @@ export function createApi({ url, anonKey, storage }) {
         method,
         headers: {
           apikey: anonKey,
-          Authorization: `Bearer ${token ?? anonKey}`,
+          // 新版金鑰（sb_publishable_…）不是 JWT，不能放在 Authorization；登入後才送憑證
+          ...(token || !anonKey.startsWith('sb_') ? { Authorization: `Bearer ${token ?? anonKey}` } : {}),
           'Content-Type': 'application/json',
         },
         body: body && JSON.stringify(body),

@@ -1,0 +1,41 @@
+# 推送到 main 時，自動把 web/ 發佈到 GitHub Pages。
+# 這裡的網址與 publishable key 本來就會出現在網頁原始碼，屬公開資訊；
+# secret key 不在這裡，也不會進這個倉庫。
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 產生 dist/
+        run: node scripts/build-pages.mjs
+        env:
+          SUPABASE_URL: https://qmawyytysvngbolncbkl.supabase.co
+          SUPABASE_ANON_KEY: sb_publishable_UY_DU5Su72zIsOD4R95LMQ_m3MFBYoj
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

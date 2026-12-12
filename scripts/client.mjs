@@ -13,7 +13,7 @@ export async function api(who, method, path, body) {
     method,
     headers: {
       apikey: key,
-      Authorization: `Bearer ${tokens[who] ?? key}`,
+      ...(tokens[who] || !key.startsWith('sb_') ? { Authorization: `Bearer ${tokens[who] ?? key}` } : {}),
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
     },

@@ -5,6 +5,12 @@ import { ACCOUNTS, env } from './accounts.mjs';
 const url = env('SUPABASE_URL');
 const key = env('SUPABASE_SERVICE_ROLE_KEY');
 
+// 目標不是本機時，先說明對象，要加 --yes 才會真的執行
+if (!/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url) && !process.argv.includes('--yes')) {
+  console.log(`目標是雲端：${url}\n確認無誤請加上 --yes，例如：npm run cloud:accounts -- --yes`);
+  process.exit(1);
+}
+
 async function call(method, path, body, prefer) {
   // 剛重建完資料庫時服務可能還沒就緒，遇到 5xx 稍等再試
   for (let attempt = 1; ; attempt += 1) {
@@ -12,7 +18,8 @@ async function call(method, path, body, prefer) {
       method,
       headers: {
         apikey: key,
-        Authorization: `Bearer ${key}`,
+        // 新版金鑰（sb_secret_…）只放 apikey；舊版 JWT 金鑰仍需 Authorization
+        ...(key.startsWith('sb_') ? {} : { Authorization: `Bearer ${key}` }),
         'Content-Type': 'application/json',
         ...(prefer && { Prefer: prefer }),
       },
