@@ -451,7 +451,9 @@
 
   "functions": {
     // LINE 不會帶 Supabase 的登入憑證，改由函式驗 LINE 簽章
-    "line-webhook": { "verify_jwt": false }
+    "line-webhook": { "verify_jwt": false },
+    // 網頁呼叫；新版金鑰下平台的憑證檢查不可靠，改由函式自己確認是老師或櫃台
+    "line-push": { "verify_jwt": false }
   },
 
   "edge_runtime": {

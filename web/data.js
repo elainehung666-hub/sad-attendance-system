@@ -62,6 +62,7 @@ export async function loadStats(api) {
     loadAttendance(api),
     // notifications 和 leave_requests 之間有兩個關聯，要指定用哪一個
     api.getAll('notifications?select=id,type,created_at,read_at,reply_kind,reply_text,replied_at,'
+      + 'deliveries(id,status,error),'
       + `attendance_changes(attendance${lesson}),leave_requests!notifications_leave_request_id_fkey${lesson}`
       + '&order=created_at.desc,id'),
   ]);

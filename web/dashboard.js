@@ -12,6 +12,18 @@ const NOTICE_TYPE = {
   absent: '缺席', late: '遲到', leave_confirm: '請假確認', correction: '更正', leave_approved: '請假核准', leave_rejected: '請假退回',
 };
 
+const DELIVERY = {
+  pending: ['c-late', '待發送'], sent: ['c-present', '已送出'], failed: ['c-absent', '發送失敗'], skipped: ['c-mute', '略過（未綁定）'],
+};
+
+// 沒有發送紀錄：家長的通知管道不是 LINE
+const deliveryState = (notice) => {
+  const delivery = notice.deliveries?.[0];
+  if (!delivery) return h('span', { class: 'mute' }, '—');
+  const [color, text] = DELIVERY[delivery.status];
+  return h('span', { class: `pill ${color}` }, text);
+};
+
 // 出席率顏色：50% 以上綠色，未滿 50% 紅色（NFR-07）
 const rateClass = (rate) => {
   if (rate === null) return 'zero';
@@ -61,7 +73,7 @@ export async function dashboard(ctx, { teacher = false } = {}) {
   const classId = data.classes.some((c) => c.id === state.statsClass) ? state.statsClass : 'all';
   const report = buildReport(data, { month, classId });
   const {
-    total, weeks, byClass, people, alerts, recent, rows,
+    total, weeks, byClass, people, alerts, recent, failed, rows,
   } = report;
 
   const className = (c) => c.name + (c.is_deleted ? '（已刪除）' : (c.is_active ? '' : '（已停用）'));
@@ -117,22 +129,46 @@ export async function dashboard(ctx, { teacher = false } = {}) {
       onclick: () => { state.statsAll = !state.statsAll; rerender(); },
     }, state.statsAll ? '只顯示前 10 名' : `顯示全部 ${people.length} 位`)));
 
-  const noticeCard = card('最近通知追蹤', '最新 8 則。家長通知：已發送 → 已讀 → 已回覆。',
+  // LINE 發送狀態與重送只給櫃台
+  const noticeCard = card('最近通知追蹤',
+    `最新 8 則。家長通知：已發送 → 已讀 → 已回覆。${teacher ? '' : 'LINE 欄是傳到手機的結果。'}`,
     recent.length
-      ? table(['發送時間', '學生', '班級', '類型', '狀態'], recent.map(({ notice, lesson, student }) => ({
-        cells: [timeText(notice.created_at), student?.name ?? '—', lesson.name, NOTICE_TYPE[notice.type],
-          noticeState([notice])],
-      })))
+      ? table(['發送時間', '學生', '班級', '類型', '狀態', !teacher && 'LINE'].filter(Boolean),
+        recent.map(({ notice, lesson, student }) => ({
+          cells: [timeText(notice.created_at), student?.name ?? '—', lesson.name, NOTICE_TYPE[notice.type],
+            noticeState([notice]), ...(teacher ? [] : [deliveryState(notice)])],
+        })))
       : h('p', { class: 'mute' }, '這段期間沒有發出通知。'));
+
+  const resend = (delivery) => {
+    const button = h('button', {
+      type: 'button',
+      class: 'ghost',
+      onclick: () => ctx.act(button, async () => {
+        await api.rpc('retry_delivery', { p_delivery_id: delivery.id });
+        const result = await api.pushLine();
+        return result ? `已重送：送出 ${result.sent} 則、失敗 ${result.failed} 則。`
+          : '已改回待發送，但這次連不上推播程式；下次點名或審核時會一起送出。';
+      }),
+    }, '重送');
+    return button;
+  };
+  const failedCard = !teacher && failed.length > 0 && h('div', { class: 'card alert' },
+    h('h2', null, `LINE 發送失敗（${failed.length} 則）`),
+    h('p', { class: 'mute cap' }, '不受月份與班級篩選影響。排除原因後按「重送」。'),
+    table(['發送時間', '學生', '班級', '類型', '失敗原因', ''], failed.map(({ notice, delivery, lesson, student }) => ({
+      cells: [timeText(notice.created_at), student?.name ?? '—', lesson.name, NOTICE_TYPE[notice.type],
+        delivery.error ?? '未知錯誤', resend(delivery)],
+    }))));
 
   const note = h('p', { class: 'mute' }, '出席率 =（出席＋遲到）÷ 應到堂數；請假計入應到、不計入出席。');
   if (!total.total) {
-    return [heading(title, intro), filters,
+    return [heading(title, intro), filters, failedCard,
       empty('這個月份與班級還沒有出缺席紀錄。請換一個月份，或等老師送出點名。'), alertCard, noticeCard, note];
   }
 
   return [
-    heading(title, intro), filters, tiles,
+    heading(title, intro), filters, failedCard, tiles,
     h('div', { class: 'grid2' },
       card('每週出席率', '週一到週日為一週；跨月的週只計算當月的天數。',
         h('div', { class: 'bars' }, weeks.map((w) => bar(w.range, `${w.count.total} 人次`, w.count.rate)))),

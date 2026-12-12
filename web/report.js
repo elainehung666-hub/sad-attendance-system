@@ -100,6 +100,18 @@ export function buildReport({ classes, records, notices }, { month, classId = 'a
     .slice(0, 8)
     .map(({ notice, at }) => ({ notice, lesson: classOf.get(at.class_id), student: students.get(at.student_id) }));
 
+  // LINE 發送失敗的通知：要能重送，所以不受月份與班級篩選影響
+  const anyClass = new Map(classes.map((c) => [c.id, c]));
+  const failed = notices
+    .map((notice) => ({
+      notice, at: noticeLesson(notice), delivery: notice.deliveries?.find((d) => d.status === 'failed'),
+    }))
+    .filter(({ at, delivery }) => delivery && at && anyClass.has(at.class_id))
+    .sort((a, b) => b.notice.created_at.localeCompare(a.notice.created_at))
+    .map(({ notice, at, delivery }) => ({
+      notice, delivery, lesson: anyClass.get(at.class_id), student: students.get(at.student_id),
+    }));
+
   // 月報表：每個班的每位學生一列
   const rows = [...group(scoped, (r) => `${r.class_id}|${r.student_id}`).values()]
     .map((list) => ({
@@ -109,7 +121,7 @@ export function buildReport({ classes, records, notices }, { month, classId = 'a
     }))
     .sort((a, b) => byName(a.lesson.name, b.lesson.name) || byName(a.student.name, b.student.name));
 
-  return { total: tally(scoped), weeks, byClass, people, alerts, recent, rows };
+  return { total: tally(scoped), weeks, byClass, people, alerts, recent, failed, rows };
 }
 
 // 一格 CSV。開頭是 = + - @ 的文字，Excel 會當公式執行，前面加單引號擋掉

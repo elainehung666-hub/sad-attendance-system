@@ -76,6 +76,20 @@ describe('儀表板', () => {
   });
 });
 
+describe('LINE 發送失敗清單', () => {
+  test('只列失敗的，而且不受月份與班級篩選影響', () => {
+    const [first, second] = data.notices;
+    const notices = [
+      { ...first, deliveries: [{ id: 'd1', status: 'sent', error: null }] },
+      { ...second, deliveries: [{ id: 'd2', status: 'failed', error: 'LINE 500' }] },
+    ];
+    const { failed } = buildReport({ ...data, notices }, { month: '2026-12', classId: '1' });
+    assert.deepEqual(failed.map((f) => [f.delivery.id, f.delivery.error, f.student.id, f.lesson.id]),
+      [['d2', 'LINE 500', 'a', '2']]);
+    assert.equal(buildReport(data, { month: 'all' }).failed.length, 0);
+  });
+});
+
 describe('CSV', () => {
   test('有 BOM、標題列與每人每班一列', () => {
     const { rows } = buildReport(data, { month: '2026-12' });

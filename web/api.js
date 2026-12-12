@@ -111,6 +111,20 @@ export function createApi({ url, anonKey, storage }) {
     return result.data;
   }
 
+  // 請伺服器把待發送的 LINE 通知送出（老師、櫃台）。推播失敗不能影響原本的操作（NFR-09），
+  // 所以這裡不丟錯誤、也不動登入狀態；沒送到的紀錄會留著，下次呼叫再送。
+  // 成功回 { sent, failed }，否則回 null
+  async function pushLine() {
+    try {
+      const session = load();
+      if (!session) return null;
+      const { ok, data } = await send('/functions/v1/line-push', { method: 'POST', token: session.accessToken });
+      return ok ? data : null;
+    } catch {
+      return null;
+    }
+  }
+
   async function profile() {
     const session = load();
     if (!session) throw new AppError('expired');
@@ -130,5 +144,5 @@ export function createApi({ url, anonKey, storage }) {
     } catch { /* 清掉本機資料就夠了 */ }
   }
 
-  return { login, logout, profile, get, getAll, rpc, isLoggedIn: () => load() !== null };
+  return { login, logout, profile, get, getAll, rpc, pushLine, isLoggedIn: () => load() !== null };
 }

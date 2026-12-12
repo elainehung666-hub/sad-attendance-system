@@ -128,8 +128,13 @@ async function inbox(ctx) {
     return [separator, message(ctx, notice, leaves)];
   });
 
+  let where = '通知只顯示在這個網頁，不會發到手機。';
+  if (pref === 'line') {
+    where = link ? '新的通知也會傳到你綁定的 LINE。' : '完成下面的 LINE 綁定後，新的通知也會傳到手機。';
+  }
+
   return [
-    heading('訊息中心', `你的通知管道：${CONTACT_TEXT[pref]}。目前通知只顯示在這個網頁，不會發到手機。`),
+    heading('訊息中心', `你的通知管道：${CONTACT_TEXT[pref]}。${where}`),
     pref === 'line' && lineCard(ctx, link),
     notices.length
       ? h('div', { class: `chat ${pref}` }, h('div', { class: 'chat-top' }, title), h('div', { class: 'chat-body' }, body))

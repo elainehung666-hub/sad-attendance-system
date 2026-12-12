@@ -116,6 +116,7 @@ async function rollCall(ctx) {
         p_records: roster.map((s) => ({ student_id: s.id, status: mark(s.id) })),
       });
       state.edits = null;
+      api.pushLine(); // 不等結果：LINE 送得慢或失敗都不影響點名
       const what = result.created ? '' : (result.changed ? `，更新 ${result.changed} 筆紀錄` : '，紀錄沒有變動');
       const who = result.notified ? `已通知 ${result.notified} 位家長。` : '沒有需要通知的家長。';
       return `已送出點名（${current.name}・${dateText(date)}）${what}。${who}`;

@@ -22,6 +22,7 @@ function pendingRow(ctx, item) {
   const note = h('input', { type: 'text', maxlength: '60', placeholder: '退回理由（退回時必填）', 'aria-label': '退回理由' });
   const review = (button, approve) => ctx.act(button, async () => {
     await api.rpc('review_leave', { p_leave_id: item.id, p_approve: approve, p_note: note.value.trim() || null });
+    api.pushLine(); // 不等結果
     return approve ? '已核准請假，並通知家長。' : '已退回請假，並通知家長。';
   });
   const approve = h('button', { type: 'button', onclick: () => review(approve, true) }, '核准');
