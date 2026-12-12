@@ -93,6 +93,8 @@ table{width:100%;border-collapse:collapse;white-space:nowrap}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
 th{font-size:13px;font-weight:400;color:var(--mute);background:var(--soft)}
 tr:last-child td{border-bottom:0}
+/* 失敗原因可能很長：讓它換行，右邊的「重送」按鈕才不會被擠到畫面外 */
+.reason{white-space:normal;min-width:12em;overflow-wrap:anywhere}
 
 /* ===== 儀表板：數字卡與純 CSS 長條圖 ===== */
 .push{margin-left:auto}

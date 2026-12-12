@@ -158,7 +158,7 @@ export async function dashboard(ctx, { teacher = false } = {}) {
     h('p', { class: 'mute cap' }, '不受月份與班級篩選影響。排除原因後按「重送」。'),
     table(['發送時間', '學生', '班級', '類型', '失敗原因', ''], failed.map(({ notice, delivery, lesson, student }) => ({
       cells: [timeText(notice.created_at), student?.name ?? '—', lesson.name, NOTICE_TYPE[notice.type],
-        delivery.error ?? '未知錯誤', resend(delivery)],
+        h('div', { class: 'reason' }, delivery.error ?? '未知錯誤'), resend(delivery)],
     }))));
 
   const note = h('p', { class: 'mute' }, '出席率 =（出席＋遲到）÷ 應到堂數；請假計入應到、不計入出席。');
