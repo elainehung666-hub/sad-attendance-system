@@ -1,0 +1,26 @@
+name: Supabase Keep Alive
+
+# 每週一、四 10:00（台灣時間）呼叫一次資料庫，避免免費專案因閒置被暫停。
+# GitHub cron 使用 UTC：02:00 UTC = 10:00 台灣時間。
+# 網址與 publishable key 是公開資訊（網頁原始碼本來就看得到），不是 secret。
+on:
+  schedule:
+    - cron: "0 2 * * 1,4"
+  workflow_dispatch: # 也可以到 Actions 頁面手動執行
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 呼叫 keepalive()
+        run: |
+          # -f：HTTP 回傳錯誤碼時讓工作失敗，GitHub 會寄信通知
+          curl -sS -f -X POST \
+            "https://qmawyytysvngbolncbkl.supabase.co/rest/v1/rpc/keepalive" \
+            -H "apikey: sb_publishable_UY_DU5Su72zIsOD4R95LMQ_m3MFBYoj" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo
+          echo "Ping OK: $(date -u)"
