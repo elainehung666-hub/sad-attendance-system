@@ -1,5 +1,6 @@
 // 櫃台維護：班級總覽、學生與家長名單（新增、修改、停用、重新啟用、刪除已停用的）。
 // 欄位檢查由資料庫函式做；被拒絕時顯示原因，表單裡填的內容保留。
+import { bindingPanel, createCodeButton } from './binding.js';
 import { loadClasses, loadStudents, loadTeachers } from './data.js';
 import { highlight } from './highlight.js';
 import {
@@ -237,6 +238,7 @@ export async function students(ctx) {
     if (state.form === `student:${s.id}`) return h('div', { class: 'row editing' }, studentForm(ctx, data, s));
     const guardian = guardianOf.get(s.guardian_id);
     const names = currentClassIds(s).map((id) => lessonOf.get(id)).filter(Boolean).map((c) => c.name + stoppedMark(c));
+    const code = state.code?.key === s.id;
     return h('div', { class: 'row' },
       h('div', { class: 'row-main' },
         h('b', null, s.name), ` ${s.grade}${stoppedMark(s)}`,
@@ -245,6 +247,8 @@ export async function students(ctx) {
           `${guardian.name}（${guardian.relation}）・${guardian.phone}・${CONTACT_TEXT[guardian.contact_pref]}`)),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'ghost', onclick: () => openForm(ctx, `student:${s.id}`) }, '修改'),
+        guardian?.contact_pref === 'line' && !code
+          && createCodeButton(ctx, { guardianId: guardian.id, key: s.id }),
         activeButtons(ctx, {
           key: `student:${s.id}`,
           item: s,
@@ -252,7 +256,8 @@ export async function students(ctx) {
           deleteName: 'delete_student',
           idName: 'p_student_id',
           warning: '停用後不再出現在點名單，過去紀錄保留。',
-        })));
+        })),
+      code && bindingPanel(ctx, guardian.name));
   };
 
   // 篩選和搜尋只重畫清單，打字時游標不會跑掉

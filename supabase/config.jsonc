@@ -449,6 +449,11 @@
     }
   },
 
+  "functions": {
+    // LINE 不會帶 Supabase 的登入憑證，改由函式驗 LINE 簽章
+    "line-webhook": { "verify_jwt": false }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

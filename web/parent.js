@@ -1,5 +1,8 @@
 // 家長畫面：孩子與課程、訊息中心、請假申請。
-import { loadAttendance, loadChildren, loadLeaves, loadNotices } from './data.js';
+import { bindingPanel, createCodeButton } from './binding.js';
+import {
+  loadAttendance, loadChildren, loadLeaves, loadLineLink, loadNotices,
+} from './data.js';
 import {
   CONTACT_TEXT, dateText, nextClassDay, percent, timeText, today, weekStart, weekText,
   weekdaysText, weekly,
@@ -95,6 +98,16 @@ function message(ctx, notice, leaves) {
     h('div', { class: 'actions' }, send, ack))];
 }
 
+// 通知管道是 LINE 的家長：顯示綁定狀態，可產生綁定碼
+function lineCard(ctx, link) {
+  const again = h('button', { type: 'button', class: 'ghost', onclick: () => ctx.rerender() }, '重新整理狀態');
+  return h('div', { class: 'card' },
+    h('h2', null, 'LINE 綁定'),
+    h('p', null, link ? `已綁定（${timeText(link.linked_at)}）。要換另一個 LINE 帳號時，再產生一組綁定碼。`
+      : '尚未綁定。產生綁定碼後，用手機把它傳給官方帳號。'),
+    ctx.state.code ? bindingPanel(ctx) : h('div', { class: 'actions' }, createCodeButton(ctx), again));
+}
+
 async function inbox(ctx) {
   const { api } = ctx;
   const [{ guardian }, notices, leaves] = await Promise.all([loadChildren(api), loadNotices(api), loadLeaves(api)]);
@@ -106,6 +119,7 @@ async function inbox(ctx) {
 
   const pref = guardian?.contact_pref ?? 'web';
   const title = { line: '點名系統 LINE 官方帳號', sms: '簡訊・點名系統', web: '點名系統訊息' }[pref];
+  const link = pref === 'line' ? await loadLineLink(api) : null;
   let day = '';
   const body = notices.map((notice) => {
     const date = today(new Date(notice.created_at));
@@ -116,6 +130,7 @@ async function inbox(ctx) {
 
   return [
     heading('訊息中心', `你的通知管道：${CONTACT_TEXT[pref]}。目前通知只顯示在這個網頁，不會發到手機。`),
+    pref === 'line' && lineCard(ctx, link),
     notices.length
       ? h('div', { class: `chat ${pref}` }, h('div', { class: 'chat-top' }, title), h('div', { class: 'chat-body' }, body))
       : empty('目前沒有通知。孩子缺席、遲到或請假時會出現在這裡。'),

@@ -3,10 +3,11 @@
   "scripts": {
     "setup:env": "node scripts/setup-env.mjs",
     "db:reset": "supabase db reset && node --env-file=.env scripts/create-accounts.mjs",
-    "test": "node --env-file=.env --test --test-concurrency=1 tests/rls.test.mjs tests/login.test.mjs tests/functions.test.mjs tests/desk.test.mjs tests/line.test.mjs tests/stats.test.mjs tests/report.test.mjs tests/data.test.mjs tests/highlight.test.mjs",
+    "test": "node --env-file=.env --test --test-concurrency=1 tests/rls.test.mjs tests/login.test.mjs tests/functions.test.mjs tests/desk.test.mjs tests/line.test.mjs tests/webhook.test.mjs tests/stats.test.mjs tests/report.test.mjs tests/data.test.mjs tests/highlight.test.mjs",
     "setup:cloud": "node scripts/setup-env-cloud.mjs",
     "cloud:reset": "supabase db reset --remote && node --env-file=.env.cloud scripts/create-accounts.mjs --yes",
     "cloud:accounts": "node --env-file=.env.cloud scripts/create-accounts.mjs",
+    "line:secrets": "node --env-file=.env.cloud scripts/set-line-secrets.mjs",
     "demo": "node --env-file=.env scripts/demo.mjs",
     "web": "node --env-file=.env scripts/dev-server.mjs"
   },

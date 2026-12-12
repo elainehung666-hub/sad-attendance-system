@@ -41,6 +41,9 @@ export async function loadChildren(api) {
   return { guardian: guardians[0], children };
 }
 
+// 家長自己的 LINE 綁定狀態（沒綁定是空陣列）
+export const loadLineLink = async (api) => (await api.get('line_links?select=linked_at'))[0] ?? null;
+
 export const loadAttendance = (api) => api.getAll(
   'attendance?select=student_id,class_id,class_date,status&order=class_date.desc,class_id,student_id');
 

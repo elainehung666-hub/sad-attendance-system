@@ -71,7 +71,7 @@ async function draw() {
   $('nav').replaceChildren(...current.role.tabs.map((t) => h('button', {
     type: 'button',
     'aria-current': t.id === current.tab ? 'page' : undefined,
-    onclick: () => { current.tab = t.id; flash(''); draw(); },
+    onclick: () => { current.tab = t.id; delete current.state.code; flash(''); draw(); },
   }, t.label, t.unread && h('span', { class: 'badge', id: 'badge' }))));
   updateBadge();
 

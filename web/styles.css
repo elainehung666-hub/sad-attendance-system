@@ -51,6 +51,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .key{color:var(--key);font-weight:700}
 .people span .key{display:inline}
 
+/* ===== LINE 綁定碼 ===== */
+.binding{flex-basis:100%;margin-top:6px;padding:12px 14px;border:1px dashed var(--brand);border-radius:10px;background:var(--soft)}
+.binding small{display:block}
+.binding output{display:block;font:700 30px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.18em;user-select:all}
+
 /* ===== 分頁選單與訊息 ===== */
 nav{display:flex;gap:4px;padding:6px 20px 0;border-bottom:1px solid var(--line);background:var(--surface);overflow-x:auto}
 nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);font-weight:400;padding:8px 14px;white-space:nowrap}
