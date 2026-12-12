@@ -14,7 +14,9 @@ const post = (run, token = 't', method = 'POST') => run(new Request('http://loca
 }));
 
 // 假的資料庫：一批待發送，記下回寫的結果
-function fake(responses, { role = 'teacher', accessToken = 'test-token', items = [ITEM] } = {}) {
+function fake(responses, {
+  role = 'teacher', accessToken = 'test-token', items = [ITEM], siteUrl,
+} = {}) {
   const sent = [];
   const finished = [];
   const logs = [];
@@ -22,6 +24,7 @@ function fake(responses, { role = 'teacher', accessToken = 'test-token', items =
   let claimed = false;
   const run = createHandler({
     accessToken,
+    siteUrl,
     roleOf: async () => role,
     log: (text) => logs.push(text),
     sleep: async (ms) => waits.push(ms),
@@ -83,6 +86,12 @@ describe('發送與重試', () => {
     assert.deepEqual(JSON.parse(sent[0].body),
       { to: ITEM.line_user_id, messages: [{ type: 'text', text: ITEM.content }] });
     assert.deepEqual(result, { p_delivery_id: ITEM.delivery_id, p_ok: true, p_attempts: 1, p_error: null });
+  });
+
+  test('有設定網址時附在通知最後', async () => {
+    const line = fake([200], { siteUrl: 'https://example.test/app/' });
+    await post(line.run);
+    assert.equal(JSON.parse(line.sent[0].body).messages[0].text, `${ITEM.content}\n查看與回覆：https://example.test/app/`);
   });
 
   test('409（先前已受理）視為已送出', async () => {

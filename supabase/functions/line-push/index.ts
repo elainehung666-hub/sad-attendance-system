@@ -10,6 +10,7 @@ const key = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}').default ?? env('SUPA
 
 Deno.serve(createHandler({
   accessToken: env('LINE_CHANNEL_ACCESS_TOKEN'),
+  siteUrl: 'https://elainehung666-hub.github.io/sad-attendance-system/', // 附在通知最後，公開網址
   rpc: createRpc({ url, key }),
   roleOf: createRoleLookup({ url, key }),
 }));

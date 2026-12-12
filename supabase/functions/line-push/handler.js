@@ -45,12 +45,14 @@ async function reason(res) {
 }
 
 export function createHandler({
-  accessToken, rpc, roleOf, fetch: send = fetch, log = console.error,
+  accessToken, rpc, roleOf, siteUrl = '', fetch: send = fetch, log = console.error,
   sleep = (ms) => new Promise((done) => { setTimeout(done, ms); }),
   timeout = 8000, now = Date.now,
 }) {
   // 送一則。500 以上、逾時與連線失敗才重試；重試鍵讓 LINE 不會重複發送
   async function push(item) {
+    // 回覆與請假要在網頁做，所以附上網址（和通知同一則，不多花則數）
+    const text = siteUrl ? `${item.content}\n查看與回覆：${siteUrl}` : item.content;
     let error = '';
     for (let tries = 1; tries <= MAX_TRIES; tries += 1) {
       try {
@@ -61,7 +63,7 @@ export function createHandler({
             'Content-Type': 'application/json',
             'X-Line-Retry-Key': item.delivery_id,
           },
-          body: JSON.stringify({ to: item.line_user_id, messages: [{ type: 'text', text: item.content }] }),
+          body: JSON.stringify({ to: item.line_user_id, messages: [{ type: 'text', text }] }),
           signal: AbortSignal.timeout(timeout),
         });
         if (res.ok || res.status === 409) return { ok: true, tries }; // 409：先前已經受理
