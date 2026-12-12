@@ -106,7 +106,7 @@
 |---|---|---|
 | 櫃台／行政 | 管理全校資料 | 班級與學生維護、審核請假、儀表板、產生 LINE 綁定碼 |
 | 老師 | 只負責自己的班級 | 點名、補登、查看家長回覆、班級統計 |
-| 家長 | 只看自己的孩子 | 收通知、回覆、請假、查看紀錄、綁定 LINE |
+| 家長 | 只看自己的孩子 | 收通知、回覆、請假、查看紀錄、產生綁定碼並綁定 LINE |
 
 利害關係人另包含補習班負責人（關心營運與家長滿意度）與學生本人（出缺席紀錄的主體，不直接操作系統）。
 
@@ -209,7 +209,7 @@ LINE 曾提供的 LINE Notify 已於 2025/3/31 終止服務，官方建議改用
 | FR-12 | 櫃台 | 新增學生連同家長：姓名、年級、班級（可複選）、家長姓名、關係、電話（09xx-xxx-xxx）、通知管道 |
 | FR-13 | 櫃台 | 全校儀表板與月報表 CSV |
 | FR-14 | 櫃台 | 追蹤通知狀態與連續缺席 |
-| FR-15 | 櫃台 | 產生家長的 LINE 綁定碼 |
+| FR-15 | 櫃台、家長 | 產生 LINE 綁定碼（櫃台可替指定家長產生，家長只能產生自己的） |
 | FR-16 | 櫃台 | 修改學生與家長資料；停用、刪除學生 |
 | FR-17 | 櫃台 | 審核請假（核准／退回並填理由） |
 | FR-20 | 老師 | 只看自己的班級、課表、學生 |
@@ -257,7 +257,7 @@ LINE 曾提供的 LINE Notify 已於 2025/3/31 終止服務，官方建議改用
 | BR-12 | 請假退回須填理由，出缺席紀錄不變 |
 | BR-13 | 學生只出現在入班日（含）之後的點名單 |
 | BR-14 | 班級名稱不重複、至少一個上課日、結束時間晚於開始 |
-| BR-15 | LINE 綁定碼只能使用一次，24 小時內有效 |
+| BR-15 | LINE 綁定碼只能使用一次，24 小時內有效；只有通知管道為 LINE 的家長可以產生 |
 | BR-16 | 紀錄改回「出席」且先前就該堂課發過通知（含請假核准）時，發更正通知 |
 | BR-17 | 已有核准請假單的當日，點名為「請假」不重複發請假確認 |
 | BR-18 | 事前請假只能選今天以後（含今天）且為該班上課日；過去的缺席從缺席通知提出，不限天數 |
@@ -321,7 +321,7 @@ flowchart LR
 | UC04 | 審核請假 | 櫃台 | 核准或退回家長的請假 |
 | UC05 | 查看儀表板 | 櫃台、老師 | 出席率、連續缺席、通知追蹤（老師限自己班級） |
 | UC06 | 匯出報表 | 櫃台、老師 | 擴充 UC05，匯出 CSV |
-| UC07 | 產生 LINE 綁定碼 | 櫃台 | 產生一次性綁定碼交給家長 |
+| UC07 | 產生 LINE 綁定碼 | 櫃台、家長 | 產生一次性綁定碼；櫃台代為產生後交給家長，或家長自己產生 |
 | UC08 | 點名／補登 | 老師 | 送出整班出缺席 |
 | UC09 | 查看名單與回覆狀態 | 老師 | 查看自己班級學生與家長回覆 |
 | UC10 | 查看孩子出缺席 | 家長 | 課程、出席率、紀錄 |
@@ -385,9 +385,9 @@ flowchart LR
 
 | 欄位 | 內容 |
 |---|---|
-| 前置條件 | 家長已加官方帳號好友；櫃台已產生綁定碼 |
+| 前置條件 | 家長的通知管道為 LINE；已加官方帳號好友；已取得綁定碼（家長自己產生，或櫃台產生後交給家長） |
 | 主要流程 | 1. 家長在聊天室傳送綁定碼　2. LINE 呼叫 webhook　3. 驗證簽章與綁定碼　4. 建立綁定　5. 回覆成功訊息 |
-| 替代流程 | 該 LINE 帳號已綁定其他家長，或該家長已綁定其他帳號：解除舊綁定，改用新的（BR-30） |
+| 替代流程 | 該 LINE 帳號已綁定其他家長，或該家長已綁定其他帳號：解除舊綁定，改用新的（BR-30）；傳其他文字或剛加好友：回覆使用說明；封鎖或刪除好友：解除綁定 |
 | 例外流程 | 簽章錯誤：拒絕請求；綁定碼過期或已使用：回覆失敗原因 |
 | 後置條件 | 之後的通知同時推播到該 LINE 帳號 |
 
@@ -474,6 +474,7 @@ classDiagram
     +Channel channel
     +DeliveryStatus status
     +String error
+    +int attempts
     +send()
     +retry()
   }
@@ -528,11 +529,12 @@ sequenceDiagram
     DB-->>UI: 回傳結果
     UI-->>T: 顯示送出成功
     UI->>EF: 要求推播（附登入憑證）
-    EF->>DB: 讀取待發送紀錄與 LINE 綁定
+    EF->>EF: 確認呼叫者是老師或櫃台
+    EF->>DB: claim_line_deliveries()（認領待發送紀錄）
     loop 每一則待發送
-      EF->>L: push 訊息
+      EF->>L: push 訊息（附網站網址）
       L-->>EF: 成功或失敗
-      EF->>DB: 更新發送狀態
+      EF->>DB: finish_line_delivery(結果)
     end
     L-->>P: LINE 收到通知
   end
@@ -568,25 +570,39 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   actor S as 櫃台
-  participant DB as 資料庫
   actor P as 家長
+  participant UI as 前端網頁
+  participant DB as 資料庫 RPC
   participant L as LINE 平台
   participant W as line-webhook
-  S->>DB: create_binding_code(家長)
-  DB-->>S: 綁定碼（只顯示一次，資料庫僅存雜湊）
-  S-->>P: 交付綁定碼
+  alt 家長自己產生
+    P->>UI: 在訊息中心按「產生綁定碼」
+    UI->>DB: create_binding_code()
+    DB-->>UI: 綁定碼
+    UI-->>P: 顯示綁定碼
+  else 櫃台代為產生
+    S->>UI: 在學生與家長名單按「LINE 綁定碼」
+    UI->>DB: create_binding_code(家長)
+    DB-->>UI: 綁定碼
+    UI-->>S: 顯示綁定碼
+    S-->>P: 交付綁定碼
+  end
+  Note over UI,DB: 綁定碼只顯示一次，資料庫僅存雜湊
   P->>L: 加好友並傳送綁定碼
   L->>W: webhook（含 x-line-signature）
   W->>W: 驗證簽章
   alt 簽章錯誤
     W-->>L: 401 拒絕
   else 簽章正確
-    W->>DB: 比對雜湊、效期、是否已使用
+    W->>DB: redeem_binding_code(綁定碼, LINE 帳號)
+    DB->>DB: 比對雜湊、效期、是否已使用
     alt 有效
-      W->>DB: 建立 line_links、標記已使用
+      DB->>DB: 解除舊綁定、建立 line_links、標記已使用
+      DB-->>W: linked
       W->>L: reply「綁定成功」
     else 無效
-      W->>L: reply「綁定碼無效或已過期」
+      DB-->>W: invalid
+      W->>L: reply「這組綁定碼無法使用」
     end
     L-->>P: 顯示回覆
   end
@@ -718,6 +734,8 @@ erDiagram
     text status
     text error
     timestamptz sent_at
+    int attempts
+    timestamptz claimed_at
   }
   line_links {
     uuid guardian_id PK, FK
@@ -748,7 +766,7 @@ erDiagram
 | `attendance_changes` | id、attendance_id、old_status（首次為空）、new_status、changed_by、changed_at、source（roll_call／leave_approval） | 只新增不修改 |
 | `leave_requests` | id、class_id、student_id、class_date、reason、detail、source（advance／reply）、status（pending／approved／rejected／cancelled）、submitted_by、submitted_at、reviewed_by、reviewed_at、review_note、notification_id（從哪則缺席通知提出，事前申請為空） | 同班同生同日最多一筆 pending 或 approved；reason、detail 至少一項 |
 | `notifications` | id、guardian_id、type（absent／late／leave_confirm／correction／leave_approved／leave_rejected）、attendance_change_id、leave_request_id、content、created_at、read_at、reply_kind、reply_text、replied_at | 兩個來源欄位恰有一個有值；同一來源同一類型只一筆 |
-| `deliveries` | id、notification_id、channel、status（pending／sent／failed／skipped）、error、sent_at | FK→notifications |
+| `deliveries` | id、notification_id、channel、status（pending／sent／failed／skipped）、error、sent_at、attempts（累計嘗試次數）、claimed_at（推播程式認領時間，避免重複發送） | FK→notifications；attempts 預設 0 |
 | `line_links` | guardian_id、line_user_id、linked_at | line_user_id 唯一 |
 | `binding_codes` | id、guardian_id、code_hash、expires_at、used_at | 一次性、24 小時 |
 
@@ -770,10 +788,10 @@ erDiagram
 | 出缺席 | 讀 | 讀寫自己的班（經 RPC） | 讀自己的孩子 | 無 |
 | 通知 | 讀 | 讀自己班 | 讀自己的；已讀與回覆經 RPC | 無 |
 | 請假 | 讀、審核（經 RPC） | 讀自己班 | 讀自己的；新增與取消經 RPC | 無 |
-| LINE 綁定與綁定碼 | 產生綁定碼 | 無 | 讀自己的綁定狀態 | 無 |
+| LINE 綁定與綁定碼 | 替家長產生綁定碼（經 RPC） | 無 | 產生自己的綁定碼（經 RPC）、讀自己的綁定狀態 | 無 |
 | 登入身分（profiles） | 讀全部 | 讀自己 | 讀自己 | 無 |
 | 老師資料 | 讀寫 | 讀自己 | 讀孩子班級的老師 | 無 |
-| 修改歷程、發送紀錄 | 讀 | 讀自己班 | 無 | 無 |
+| 修改歷程、發送紀錄 | 讀；失敗的通知可重送（經 RPC） | 讀自己班 | 無 | 無 |
 
 櫃台的「寫」指新增與修改；資料表不開放直接刪除（上課日除外），刪除班級與學生只能透過函式（BR-29）。帳號與老師、家長的連結只能由伺服器端設定。系統關閉自行註冊，帳號一律預先建立。
 
@@ -792,12 +810,24 @@ RLS 只能限制資料列，不能限制欄位，因此老師查看家長稱呼�
 | `create_student_with_guardian`／`update_student` | 櫃台 | 家長、學生、選課（含退班、換家長） |
 | `set_class_active`／`set_student_active` | 櫃台 | 停用、重新啟用 |
 | `delete_class`／`delete_student` | 櫃台 | 刪除已停用的資料（BR-29） |
-| `create_binding_code` | 櫃台 | 產生綁定碼，只存雜湊 |
+| `create_binding_code` | 櫃台、家長 | 產生綁定碼（家長只能產生自己的），只存雜湊，舊的未使用碼作廢 |
 | `class_guardian_contacts` | 老師 | 回傳自己班級的家長稱呼與通知管道 |
+| `retry_delivery` | 櫃台 | 把發送失敗的紀錄改回待發送 |
+| `redeem_binding_code` | `line-webhook` | 核對綁定碼、解除舊綁定、建立新綁定 |
+| `unlink_line` | `line-webhook` | 家長封鎖或刪除官方帳號時解除綁定 |
+| `claim_line_deliveries` | `line-push` | 認領待發送紀錄；已解除綁定的改為略過 |
+| `finish_line_delivery` | `line-push` | 回寫發送結果、嘗試次數與失敗原因 |
 
-函式在內部檢查呼叫者角色與資料擁有權，固定 `search_path`，並撤銷未登入者的執行權。任一項檢查不通過，整筆不寫入。
+網頁呼叫的函式在內部檢查呼叫者角色與資料擁有權，固定 `search_path`，並撤銷未登入者的執行權。任一項檢查不通過，整筆不寫入。`line-webhook`、`line-push` 專用的四個函式只授權給伺服器端（`service_role`），網頁無法呼叫。唯一開放給未登入者的是 `keepalive`（只回傳目前時間，讓免費專案保持活動）。
 
-目前除 `create_binding_code`（與 LINE 綁定一起實作）外，上列函式皆已完成。
+### 伺服器端程式（Edge Functions）
+
+| 程式 | 呼叫者 | 工作 |
+|---|---|---|
+| `line-webhook` | LINE 平台 | 驗證 `x-line-signature`、處理綁定碼與封鎖事件、回覆訊息（回覆不計則數） |
+| `line-push` | 網頁（老師、櫃台操作後） | 確認登入身分、送出待發送通知、回寫結果 |
+
+兩者都不使用平台內建的 JWT 檢查（`verify_jwt = false`）：`line-webhook` 靠 LINE 簽章，`line-push` 在程式內用登入憑證查角色。
 
 ## 六、部署圖
 
@@ -869,12 +899,15 @@ stateDiagram-v2
   state "已送出" as sent
   state "失敗" as failed
   state "略過" as skipped
-  [*] --> pending : 建立通知
+  [*] --> pending : 建立通知（家長已綁定）
+  [*] --> skipped : 建立通知（家長未綁定）
   pending --> sent : LINE 回應成功
   pending --> failed : LINE 回應錯誤
-  failed --> pending : 重送
-  pending --> skipped : 家長未綁定
+  failed --> pending : 櫃台重送
+  pending --> skipped : 送出前已解除綁定
 ```
+
+只有通知管道為 LINE 的家長才有發送紀錄。500 錯誤或逾時在同一次執行內最多試 3 次，429（額度用完）與其他 4xx 直接記為失敗，409 代表 LINE 先前已受理、視為已送出。網頁呼叫推播程式失敗時，紀錄停在「待發送」，下次點名或審核時一起送出。
 
 ## 八、甘特圖
 
@@ -934,6 +967,55 @@ gantt
 | 帳號 | 關閉自行註冊；5 個預先建立的測試帳號 |
 | 注意 | 免費專案閒置 7 天會暫停，展示前需登入 Dashboard 喚醒；展示資料的日期相對於重灌當天 |
 
+## 四、LINE 通知部署與設定
+
+### 1. LINE 後台（手動，只需做一次）
+
+| 順序 | 位置 | 動作 |
+|---|---|---|
+| 1 | https://entry.line.biz/ | 建立 LINE 官方帳號（本專題：「點名系統專題測試」，@220aifch） |
+| 2 | 官方帳號後台 → 設定 → Messaging API | 啟用，建立或選擇 Provider（選定後不能改） |
+| 3 | 官方帳號後台 → 回應設定 | 開啟 Webhook；關閉自動回應訊息與加入好友的歡迎訊息（改由程式回覆） |
+| 4 | LINE Developers Console → Basic settings | 取得 Channel secret |
+| 5 | LINE Developers Console → Messaging API | 發行 Channel access token（long-lived） |
+| 6 | 同一分頁（函式部署後） | Webhook URL 填 `https://<專案代號>.supabase.co/functions/v1/line-webhook`，開啟 Use webhook，按 Verify |
+
+### 2. 密鑰
+
+把 `LINE_CHANNEL_SECRET`、`LINE_CHANNEL_ACCESS_TOKEN` 填進開發機的 `.env.cloud`（不進版本控制），再送到雲端。要先用 `npx supabase link --project-ref <專案代號>` 連到雲端專案。指令只送這兩個值，畫面不會印出內容。
+
+```powershell
+npm run line:secrets
+```
+
+### 3. 資料庫與伺服器端程式
+
+同樣在連到雲端專案後，依序執行：
+
+```powershell
+npx supabase db push --remote
+```
+
+```powershell
+npx supabase functions deploy line-webhook --use-api
+```
+
+```powershell
+npx supabase functions deploy line-push --use-api
+```
+
+兩個函式的 `verify_jwt = false` 寫在 `supabase/config.jsonc`。
+
+### 4. 確認
+
+家長用手機把官方帳號加為好友，在系統產生綁定碼後傳給官方帳號，收到「綁定成功」；老師把該家長的孩子點為缺席，手機收到通知。
+
+### 注意
+
+- 系統網址寫在 `supabase/functions/line-push/index.ts`（附在通知最後），官方帳號 ID 寫在 `web/binding.js`；換網址或帳號時要一起改，並重新部署。
+- 每次推播計入免費額度（每月 200 則）；回覆訊息不計。
+- 重灌雲端資料（`db reset --remote`）會清掉 LINE 綁定，重灌後要重新綁定。
+
 </script>
 <script type="text/markdown">
 # 伍、系統實作及實驗結果
@@ -958,8 +1040,8 @@ gantt
 | 使用者把自己的角色改成櫃台 | 被拒絕 | 待測 |
 | 同班同日重複送出點名 | 不產生重複紀錄與通知 | 待測 |
 | 點名缺席 → 家長收到 → 申請請假 → 櫃台核准 → 老師看到「請假」 | 流程完成且出席率正確 | 待測 |
-| 偽造簽章的 LINE webhook | 被拒絕 | 待測 |
-| 綁定碼過期或重複使用 | 失敗 | 待測 |
+| 偽造簽章的 LINE webhook | 被拒絕 | 通過（2026/12/13）：沒有簽章、簽章錯誤、內容被改過都回 401（自動測試） |
+| 綁定碼過期或重複使用 | 失敗 | 通過（2026/12/13）：過期、已使用、被新碼取代的舊碼都無法綁定（自動測試） |
 | 版本庫歷史搜尋密鑰 | 找不到 | 待測 |
 | 15 人班級點名送出時間 | 約 3 秒內 | 待測 |
 
