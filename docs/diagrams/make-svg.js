@@ -1,4 +1,4 @@
-// 產生 Mermaid 畫不出標準 UML 記號的四張圖：使用案例圖、兩張泳道活動圖、部署圖。
+// 產生 Mermaid 畫不出想要格式的五張圖：系統架構圖、使用案例圖、兩張泳道活動圖、部署圖。
 // 用法：node docs/diagrams/make-svg.js
 const fs = require('fs');
 const path = require('path');
@@ -219,7 +219,102 @@ function deployment() {
   return svg(1170, 690, out);
 }
 
+/* ---------- 系統架構圖（仿課本分層主從架構圖的排版，圖示自繪） ---------- */
+function architecture() {
+  const W = 1220, H = 800;
+  const FONT = "'Times New Roman','Microsoft JhengHei','PingFang TC',sans-serif";
+  const G = '#868686';
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const text = (x, y, s, extra = '') => `<text x="${x}" y="${y}" text-anchor="middle" fill="#222" ${extra}>${esc(s)}</text>`;
+
+  // 節點名稱（粗體）＋下方說明
+  const label = (x, y, name, subs) => text(x, y, name, 'font-size="18" font-weight="bold"')
+    + subs.map((s, i) => text(x, y + 22 * (i + 1), s, 'font-size="17"')).join('');
+
+  /* ---------- 圖示（以 (x, y) 為中心） ---------- */
+  const at = (x, y, body) => `<g transform="translate(${x},${y})" fill="${G}">${body}</g>`;
+  const tower = (x, y) => `<rect x="${x}" y="${y}" width="38" height="62"/>
+    <g stroke="#fff" stroke-width="2"><path d="M${x + 8},${y + 40}h22M${x + 8},${y + 47}h22M${x + 8},${y + 54}h22"/></g>
+    <circle cx="${x + 27}" cy="${y + 30}" r="3" fill="none" stroke="#fff" stroke-width="1.5"/>`;
+  const stand = (x1, x2, y) => `<path d="M${x1},${y}H${x2}" stroke="${G}" stroke-width="3"/>`;
+
+  const pc = (x, y) => at(x, y, `
+    <rect x="6" y="-52" width="44" height="100"/><rect x="34" y="-45" width="11" height="11" fill="#fff"/>
+    <rect x="-58" y="-40" width="88" height="66" stroke="#fff" stroke-width="3"/>
+    <rect x="-50" y="-32" width="72" height="48" fill="none" stroke="#fff" stroke-width="3"/>
+    <rect x="-24" y="26" width="20" height="10"/>
+    <path d="M-52,38h80l8,14h-96z"/><path d="M-44,43h64M-48,47h72" stroke="#fff" stroke-width="1.5"/>`);
+  const laptop = (x, y) => at(x, y, `
+    <rect x="-48" y="-44" width="96" height="68" rx="7"/>
+    <rect x="-39" y="-35" width="78" height="50" fill="none" stroke="#fff" stroke-width="3"/>
+    <path d="M-48,28h96l16,22h-128z"/><rect x="-44" y="38" width="88" height="6" fill="#fff"/>`);
+  const phone = (x, y) => at(x, y, `
+    <rect x="-30" y="-52" width="60" height="102" rx="10"/>
+    <rect x="-23" y="-40" width="46" height="74" fill="none" stroke="#fff" stroke-width="3"/>
+    <circle cx="0" cy="42" r="4" fill="#fff"/>`);
+  const globeServer = (x, y) => at(x, y, `
+    <circle cx="-16" cy="-12" r="46"/>
+    <g fill="none" stroke="#fff" stroke-width="2.5"><ellipse cx="-16" cy="-12" rx="20" ry="46"/>
+    <path d="M-16,-58v92M-62,-12h92M-55,-36h78M-55,12h78"/></g>
+    ${tower(20, -2)}${stand(-48, 20, 46)}`);
+  const appServer = (x, y) => at(x, y, `
+    <rect x="-66" y="-52" width="104" height="74"/>
+    <g fill="#fff"><rect x="-58" y="-34" width="24" height="24"/><rect x="28" y="-48" width="6" height="6"/>
+    <rect x="-58" y="2" width="22" height="11"/><rect x="-30" y="2" width="60" height="11"/></g>
+    <path d="M-28,-31h54M-28,-23h54M-28,-15h54" stroke="#fff" stroke-width="2.5"/>
+    ${tower(46, -4)}${stand(-30, 46, 40)}`);
+  const chatServer = (x, y) => at(x, y, `
+    <path d="M-62,-44h88a12,12 0 0 1 12,12v34a12,12 0 0 1 -12,12h-48l-24,20v-20h-16a12,12 0 0 1 -12,-12v-34a12,12 0 0 1 12,-12z"/>
+    <g fill="#fff"><circle cx="-38" cy="-15" r="6"/><circle cx="-18" cy="-15" r="6"/><circle cx="2" cy="-15" r="6"/></g>
+    ${tower(46, -4)}${stand(-30, 46, 40)}`);
+  const dbServer = (x, y) => at(x, y, `
+    <path d="M-58,-48a40,11 0 0 1 80,0v80a40,11 0 0 1 -80,0z"/>
+    <ellipse cx="-18" cy="-48" rx="40" ry="11" fill="none" stroke="#fff" stroke-width="2.5"/>
+    ${tower(34, -8)}${stand(-36, 34, 50)}`);
+
+  /* ---------- 連線（原圖的方向與說明文字保留） ---------- */
+  const out = [];
+  const link = (x1, y1, x2, y2, name, tx, ty) => {
+    out.push(`<path d="M${x1},${y1}L${x2},${y2}" stroke="#222" stroke-width="2.2" fill="none" marker-end="url(#a)"/>`);
+    if (name) out.push(text(tx, ty, name, 'font-size="15" stroke="#fff" stroke-width="6" paint-order="stroke"'));
+  };
+
+  // 使用者 → 前端網頁
+  link(178, 130, 366, 262);
+  link(178, 360, 362, 284);
+  link(160, 560, 372, 304);
+  // 前端網頁 → 後端
+  link(456, 244, 656, 122, '帳號密碼', 548, 172);
+  link(470, 278, 1004, 278, '查詢與 RPC', 690, 270);
+  link(462, 308, 654, 432, '要求推播', 572, 366);
+  // Edge Function 與資料庫、LINE
+  link(810, 440, 1010, 322);
+  link(668, 478, 466, 618, '推播', 556, 540);
+  link(454, 658, 652, 658, 'webhook', 553, 648);
+  link(806, 646, 1066, 408);
+  link(322, 650, 156, 612);
+
+  /* ---------- 節點 ---------- */
+  out.push(pc(114, 122), label(114, 204, '櫃台', ['Presentation Logic']));
+  out.push(laptop(114, 356), label(114, 436, '老師', ['Presentation Logic']));
+  out.push(phone(114, 586), label(114, 668, '家長', ['Presentation Logic']));
+  out.push(globeServer(416, 276), label(408, 356, '前端網頁', ['GitHub Pages']));
+  out.push(appServer(724, 98), label(724, 172, 'Supabase Auth', ['登入驗證']));
+  out.push(appServer(724, 436), label(724, 510, 'Edge Function', ['line-push', 'Application Logic']));
+  out.push(appServer(724, 646), label(724, 720, 'Edge Function', ['line-webhook', 'Application Logic']));
+  out.push(chatServer(390, 650), label(390, 724, 'LINE Messaging API', ['訊息傳送服務']));
+  out.push(dbServer(1080, 274), label(1084, 348, 'PostgreSQL＋RLS', ['Data Access Logic', 'Data Storage']));
+  out.push('<text x="1190" y="760" text-anchor="end" fill="#222" font-size="22">系統架構圖</text>');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}">
+<defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0L9,4.5L0,9z" fill="#222"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+${out.join('\n')}
+</svg>
+`;
+}
+
 const files = {
+  'system-architecture.svg': architecture(),
   'use-case.svg': useCase(),
   'activity-attendance.svg': activityAttendance(),
   'activity-leave.svg': activityLeave(),

@@ -290,20 +290,7 @@ LINE 曾提供的 LINE Notify 已於 2025/3/31 終止服務，官方建議改用
 
 ## 二、系統架構圖
 
-```mermaid
-flowchart LR
-  D([櫃台]) --> F
-  T([老師]) --> F
-  P([家長]) --> F
-  F["前端網頁<br/>GitHub Pages"] -->|帳號密碼| A["Supabase Auth"]
-  F -->|查詢與 RPC| DB[("PostgreSQL<br/>＋RLS")]
-  F -->|要求推播| E1["Edge Function<br/>line-push"]
-  E1 --> DB
-  E1 -->|推播| L["LINE Messaging API"]
-  L -->|webhook| E2["Edge Function<br/>line-webhook"]
-  E2 --> DB
-  L --> P
-```
+![系統架構圖](diagrams/system-architecture.svg)
 
 ## 三、使用案例圖、活動圖、類別圖
 
@@ -393,11 +380,11 @@ flowchart LR
 
 ### 活動圖：點名與通知
 
-![點名與通知活動圖](diagrams/activity-attendance.svg)
+![點名與通知活動圖](diagrams/activity%20diagram.png)
 
 ### 活動圖：請假申請與審核
 
-![請假活動圖](diagrams/activity-leave.svg)
+![請假活動圖](diagrams/activity-leave.png)
 
 ### 類別圖
 
@@ -916,6 +903,7 @@ gantt
   title 專題時程（2026/12/10 – 2027/1/6）
   dateFormat YYYY-MM-DD
   axisFormat %m/%d
+  todayMarker off
   section 分析設計
   需求與設計文件草稿 :a1, 2026-12-10, 4d
   範圍確認 :a2, after a1, 2d
