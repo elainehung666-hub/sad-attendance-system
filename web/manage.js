@@ -7,7 +7,7 @@ import {
   CONTACT_TEXT, rosterOn, today, weekdaysText,
 } from './stats.js';
 import {
-  classTime, empty, h, heading,
+  classCard, classTime, empty, h, heading, icon,
 } from './ui.js';
 
 const GRADES = ['國一', '國二', '國三', '高一', '高二', '高三'];
@@ -125,19 +125,26 @@ export async function classes(ctx) {
   const [all, teachers] = await Promise.all([loadClasses(api), loadTeachers(api)]);
   const list = all.filter((c) => !c.is_deleted);
 
+  const subjectOf = new Map(teachers.map((t) => [t.id, t.subject]));
+  const head = new Set(list.flatMap((c) => rosterOn(c.enrollments, today()).map((s) => s.id)));
+  const see = (id) => { state.studentClass = id; state.q = ''; ctx.go('students'); };
+  const kpi = (n, label) => h('div', null, h('b', null, String(n)), h('span', null, label));
+
   return [
-    heading('班級總覽'),
-    state.form === 'class:new'
-      ? classForm(ctx, teachers)
-      : h('div', { class: 'bar' }, h('button', { type: 'button', onclick: () => openForm(ctx, 'class:new') }, '＋ 新增班級')),
-    list.length ? h('ul', { class: 'cards' }, list.map((c) => (state.form === `class:${c.id}`
-      ? h('li', { class: 'editing' }, classForm(ctx, teachers, c))
-      : h('li', null,
-        h('strong', null, c.name + stoppedMark(c)),
-        h('span', { class: 'mute' }, `每週${weekdaysText(c.class_weekdays.map((w) => w.weekday))} ${classTime(c)}・${c.room}`),
-        h('span', { class: 'cap' }, `授課老師：${c.teachers?.name ?? '未指定'}`),
-        h('span', { class: 'count' }, `${rosterOn(c.enrollments, today()).length} 位學生`),
-        h('div', { class: 'actions' },
+    heading('班級總覽', '掌握每個班級的老師、上課時段與人數。', state.form === 'class:new' ? null : [
+      h('button', { type: 'button', onclick: () => openForm(ctx, 'class:new') }, icon('plus'), '新增班級'),
+      h('button', { type: 'button', class: 'link', onclick: () => see('all') }, '查看學生名單 ›')]),
+    state.form === 'class:new' && classForm(ctx, teachers),
+    h('div', { class: 'kpis plain' }, kpi(list.length, '開課班級'), kpi(teachers.length, '授課老師'), kpi(head.size, '在班學生')),
+    list.length ? h('div', { class: 'pgrid' }, list.map((c, i) => (state.form === `class:${c.id}`
+      ? h('div', { class: 'editing' }, classForm(ctx, teachers, c))
+      : classCard({
+        index: i,
+        glyph: (subjectOf.get(c.teacher_id) ?? c.name)[0],
+        eyebrow: `${c.teachers?.name ?? '未指定'}老師`,
+        title: c.name + stoppedMark(c),
+        lines: [['clock', `每週${weekdaysText(c.class_weekdays.map((w) => w.weekday))} ${classTime(c)}`], ['pin', c.room]],
+        body: h('div', { class: 'actions' },
           h('button', { type: 'button', class: 'ghost', onclick: () => openForm(ctx, `class:${c.id}`) }, '修改'),
           activeButtons(ctx, {
             key: `class:${c.id}`,
@@ -146,7 +153,10 @@ export async function classes(ctx) {
             deleteName: 'delete_class',
             idName: 'p_class_id',
             warning: '停用後不能點名，過去紀錄保留。',
-          }))))))
+          })),
+        count: rosterOn(c.enrollments, today()).length,
+        footer: h('button', { type: 'button', class: 'link', onclick: () => see(c.id) }, '查看名單 ›'),
+      }))))
       : empty('還沒有任何班級。'),
   ];
 }
@@ -239,12 +249,11 @@ export async function students(ctx) {
     const guardian = guardianOf.get(s.guardian_id);
     const names = currentClassIds(s).map((id) => lessonOf.get(id)).filter(Boolean).map((c) => c.name + stoppedMark(c));
     const code = state.code?.key === s.id;
-    return h('div', { class: 'row' },
-      h('div', { class: 'row-main' },
-        h('b', null, s.name), ` ${s.grade}${stoppedMark(s)}`,
-        h('small', { class: 'mute' }, `班級：${names.join('、') || '未報名'}`),
-        guardian && h('small', { class: 'mute' },
-          `${guardian.name}（${guardian.relation}）・${guardian.phone}・${CONTACT_TEXT[guardian.contact_pref]}`)),
+    return h('div', { class: 'row student' },
+      h('div', null, h('b', null, s.name), ` ${s.grade}${stoppedMark(s)}`),
+      h('div', { class: 'plain' }, names.length ? names.map((n) => h('span', { class: 'tag' }, n)) : h('span', { class: 'mute' }, '未報名')),
+      h('small', { class: 'mute' }, guardian
+        ? `${guardian.name}（${guardian.relation}）・${guardian.phone}・${CONTACT_TEXT[guardian.contact_pref]}` : '—'),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'ghost', onclick: () => openForm(ctx, `student:${s.id}`) }, '修改'),
         guardian?.contact_pref === 'line' && !code
@@ -268,7 +277,9 @@ export async function students(ctx) {
       .sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name, 'zh-Hant'));
     results.replaceChildren(
       h('p', { class: 'mute cap' }, `共 ${picked.length} 位`),
-      picked.length ? h('div', { class: 'rows' }, picked.map(row)) : empty('找不到符合的學生，請換個姓名或班級。'));
+      picked.length ? h('div', { class: 'rows' },
+        h('div', { class: 'row student head plain' }, ['姓名', '報名班級', '家長聯絡方式', ''].map((t) => h('span', null, t))),
+        picked.map(row)) : empty('找不到符合的學生，請換個姓名或班級。'));
   };
   show();
 
@@ -284,10 +295,9 @@ export async function students(ctx) {
   byClass.addEventListener('change', () => { state.studentClass = byClass.value; ctx.rerender(); });
 
   return [
-    heading('學生與家長名單'),
-    state.form === 'student:new'
-      ? studentForm(ctx, data)
-      : h('div', { class: 'bar' }, h('button', { type: 'button', onclick: () => openForm(ctx, 'student:new') }, '＋ 新增學生')),
+    heading('學生與家長名單', '通知會依各家長的偏好管道發送。', state.form === 'student:new' ? null
+      : h('button', { type: 'button', onclick: () => openForm(ctx, 'student:new') }, icon('plus'), '新增學生')),
+    state.form === 'student:new' && studentForm(ctx, data),
     h('div', { class: 'bar' }, byClass, search),
     results,
   ];

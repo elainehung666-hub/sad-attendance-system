@@ -1,11 +1,11 @@
 // 儀表板（櫃台看全校，老師看自己的班）：數字卡、每週與各班出席率、連續缺席、個人出席率、通知追蹤、匯出 CSV。
 import { loadStats } from './data.js';
 import {
-  buildReport, defaultMonth, monthText, monthlyCSV, monthsOf,
+  buildReport, defaultMonth, monthOf, monthText, monthlyCSV, monthsOf, noticeLesson,
 } from './report.js';
 import { STATUS_TEXT, dateText, percent, timeText } from './stats.js';
 import {
-  countNumber, empty, h, heading, noticeState, select,
+  countNumber, empty, fragment, h, heading, icon, noticeState, select,
 } from './ui.js';
 
 const NOTICE_TYPE = {
@@ -30,6 +30,33 @@ const rateClass = (rate) => {
   return rate >= 0.5 ? 'good' : 'bad';
 };
 const rateText = (rate) => h('b', { class: rateClass(rate) }, percent(rate));
+
+// 出席率圓環與走勢折線：只用數字組成 SVG
+function ring(rate) {
+  const length = 2 * Math.PI * 84;
+  const color = rate === null ? '#8e8e93' : (rate >= 0.5 ? '#30d158' : '#ff453a');
+  return fragment(`<svg viewBox="0 0 200 200" role="img" aria-label="最近一週出席率 ${percent(rate)}"><circle class="ring-bg" cx="100" cy="100" r="84"/><circle class="ring-fg" cx="100" cy="100" r="84" stroke="${color}" stroke-dasharray="${length.toFixed(1)}" stroke-dashoffset="${(length * (1 - (rate ?? 0))).toFixed(1)}" transform="rotate(-90 100 100)"/></svg>`);
+}
+
+function spark(rates) {
+  if (rates.length < 2) return null;
+  const low = Math.min(...rates);
+  const high = Math.max(...rates);
+  const span = Math.max(high - low, 0.1);
+  const x = (i) => (14 + i * (272 / (rates.length - 1))).toFixed(1);
+  const y = (r) => (34 - ((r - (high + low) / 2) / span) * 46).toFixed(1);
+  const points = rates.map((r, i) => `${x(i)},${y(r)}`).join(' ');
+  const dots = rates.map((r, i) => `<circle cx="${x(i)}" cy="${y(r)}" r="${i === rates.length - 1 ? 6 : 4}" fill="${i === rates.length - 1 ? '#0a84ff' : '#1d1d1f'}" stroke="#0a84ff" stroke-width="3"/>`).join('');
+  return fragment(`<svg class="spark" viewBox="0 0 300 68" role="img" aria-label="近 ${rates.length} 週出席率走勢"><polyline points="${points}" fill="none" stroke="#0a84ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}</svg>`);
+}
+
+const column = (week) => {
+  const fill = h('i', { class: rateClass(week.count.rate) });
+  fill.style.height = `${(week.count.rate ?? 0) * 100}%`;
+  return h('div', { class: 'col' }, rateText(week.count.rate),
+    h('div', { class: 'ctrack', role: 'img', 'aria-label': `${week.range} 出席率 ${percent(week.count.rate)}` }, fill),
+    h('span', null, week.range), h('small', null, `${week.count.total} 人次`));
+};
 
 const bar = (name, sub, rate) => {
   const fill = h('i', { class: rateClass(rate) });
@@ -87,7 +114,8 @@ export async function dashboard(ctx, { teacher = false } = {}) {
     },
   }, '匯出月報表 CSV');
 
-  const filters = h('div', { class: 'bar' },
+  csv.prepend(icon('download'));
+  const filters = h('div', { class: 'bar filters' },
     select('選擇月份', [...(months.includes(month) || month === 'all' ? months : [month, ...months]),
       'all'].map((m) => [m, monthText(m)]), month,
     (e) => { state.statsMonth = e.target.value; rerender(); }),
@@ -96,11 +124,51 @@ export async function dashboard(ctx, { teacher = false } = {}) {
     csv);
 
   const latest = weeks.at(-1);
-  const tiles = h('div', { class: 'tiles' },
-    tile(latest ? `最近一週出席率（${latest.range}）` : '最近一週出席率', rateText(latest?.count.rate ?? null),
-      `${monthText(month)}出席率 ${percent(total.rate)}・應到 ${total.total} 人次`, 'hero'),
-    ['present', 'leave', 'late', 'absent'].map((s) => tile(`${STATUS_TEXT[s]}人次`, countNumber(s, total[s]))),
-    tile('連續缺席提醒', h('b', { class: alerts.length ? 'bad' : 'good' }, `${new Set(alerts.map((a) => a.student.id)).size} 人`)));
+  // 家長通知追蹤：目前月份與班級範圍內的已回覆／已讀／未讀
+  const inScope = new Set(data.classes.filter((c) => classId === 'all' || c.id === classId).map((c) => c.id));
+  const scopedNotices = data.notices.filter((n) => {
+    const at = noticeLesson(n);
+    return at && inScope.has(at.class_id) && (month === 'all' || monthOf(at.class_date) === month);
+  });
+  const replied = scopedNotices.filter((n) => n.replied_at).length;
+  const read = scopedNotices.filter((n) => n.read_at && !n.replied_at).length;
+  const unread = scopedNotices.length - replied - read;
+  const replyRate = scopedNotices.length ? replied / scopedNotices.length : null;
+  const parts = [['var(--ok)', '已回覆', replied], ['var(--late)', '已讀、未回覆', read], ['var(--absent)', '已發送、家長未讀', unread]];
+  const dot = (color) => { const i = h('i'); i.style.background = color; return i; };
+  const stat = (status, name) => h('div', { class: 'bt stat plain' },
+    h('div', { class: 'top' }, h('span', { class: `ico c-${status}` }, icon(name)), h('span', { class: 'lbl' }, `${STATUS_TEXT[status]}人次`)),
+    h('div', null, countNumber(status, total[status]), h('small', null, status === 'present' ? `應到 ${total.total} 人次` : '\u00a0')));
+  const names = new Set(alerts.map((a) => a.student.id)).size;
+
+  const bento = h('div', { class: 'bento' },
+    h('div', { class: 'bt hero-b w2 h2 plain' },
+      h('p', { class: 'lbl' }, latest ? `最近一週出席率（${latest.range}）` : '最近一週出席率'),
+      h('div', { class: 'ring' }, ring(latest?.count.rate ?? null), h('div', { class: 'ring-c' },
+        rateText(latest?.count.rate ?? null), h('span', null, `${monthText(month)}出席率 ${percent(total.rate)}`))),
+      spark(weeks.map((w) => w.count.rate).filter((r) => r !== null)),
+      weeks.length > 1 && h('p', { class: 'spark-cap' }, `近 ${weeks.length} 週走勢`)),
+    stat('present', 'check'), stat('leave', 'doc'), stat('late', 'clock'), stat('absent', 'x'),
+    h('div', { class: 'bt w2 plain' }, h('h3', null, '每週出席率'), h('p', { class: 'cap' }, '週一到週日為一週；跨月的週只計算當月的天數。'),
+      h('div', { class: 'cols' }, weeks.map(column))),
+    h('div', { class: 'bt w2 plain' }, h('h3', null, '班級出席率'), h('p', { class: 'cap' }, `${monthText(month)}各班。`),
+      h('div', { class: 'bars' }, byClass.map((c) => bar(c.lesson.name, `${c.count.total} 人次`, c.count.rate)))),
+    h('div', { class: 'bt w2 plain' },
+      h('div', { class: 'top' }, h('span', { class: 'ico c-absent' }, icon('alert')), h('span', { class: 'lbl' }, '連續缺席提醒')),
+      h('div', { class: 'alert-body' }, h('div', null, h('b', { class: names ? 'bad' : 'good' }, String(names)), h('small', null, '人')),
+        alerts.length ? h('ul', { class: 'names' },
+          alerts.slice(0, 3).map((a) => h('li', null, h('span', null, h('b', null, a.student.name), ' ', h('small', null, a.lesson.name)),
+            h('span', { class: 'redbadge' }, `${a.streak} 次`))),
+          alerts.length > 3 && h('li', { class: 'more' }, `還有 ${alerts.length - 3} 筆，請見下方詳細資料`))
+          : h('p', { class: 'ok-note' }, '目前沒有連續缺席 2 次以上的學生。'))),
+    h('div', { class: 'bt w2 plain' },
+      h('div', { class: 'top' }, h('span', { class: 'ico c-late' }, icon('bell')), h('span', { class: 'lbl' }, '家長通知追蹤')),
+      scopedNotices.length ? [
+        h('div', { class: 'nhead' }, h('b', { class: rateClass(replyRate) }, percent(replyRate)), h('small', null, '已回覆')),
+        h('div', { class: 'stack tall', role: 'img', 'aria-label': parts.map(([, t, n]) => `${t} ${n}`).join('、') },
+          parts.filter(([, , n]) => n).map(([color, , n]) => { const i = dot(color); i.style.flex = `${n} 1 0`; return i; })),
+        h('ul', { class: 'legend' }, parts.map(([color, text, n]) => h('li', null, h('span', null, dot(color), text), h('b', null, String(n))))),
+      ] : h('p', { class: 'mute' }, '這段期間沒有發出通知。')));
 
   const alertCard = h('div', { class: alerts.length ? 'card alert' : 'card' },
     h('h2', null, '連續缺席提醒'),
@@ -168,12 +236,8 @@ export async function dashboard(ctx, { teacher = false } = {}) {
   }
 
   return [
-    heading(title, intro), filters, failedCard, tiles,
-    h('div', { class: 'grid2' },
-      card('每週出席率', '週一到週日為一週；跨月的週只計算當月的天數。',
-        h('div', { class: 'bars' }, weeks.map((w) => bar(w.range, `${w.count.total} 人次`, w.count.rate)))),
-      card('班級出席率', `${monthText(month)}各班。`,
-        h('div', { class: 'bars' }, byClass.map((c) => bar(c.lesson.name, `${c.count.total} 人次`, c.count.rate))))),
+    heading(title, intro), filters, failedCard, bento,
+    h('h2', null, '詳細資料'),
     alertCard, peopleCard, noticeCard, note,
   ];
 }

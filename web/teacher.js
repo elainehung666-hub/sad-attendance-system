@@ -6,29 +6,38 @@ import {
   today, weekday, weekdaysText,
 } from './stats.js';
 import {
-  classTime, countsLine, empty, h, heading, leavePill, noticeState, reasonText, select,
+  classCard, classTime, empty, h, heading, icon, leavePill, noticeState, reasonText, select,
 } from './ui.js';
 
 const NO_CLASS = '目前沒有指派給你的班級，請洽櫃台。';
 
-async function schedule({ api }) {
+async function schedule(ctx) {
+  const { api, state } = ctx;
   const classes = (await loadClasses(api)).filter((c) => !c.is_deleted);
   const contacts = await Promise.all(classes.map((c) => loadContacts(api, c.id)));
 
   return [
     heading('課表與名單', '你負責的班級與學生。家長只顯示稱呼、關係與通知管道。'),
-    classes.length ? classes.map((c, i) => {
+    classes.length ? h('div', { class: 'pgrid' }, classes.map((c, i) => {
       const roster = rosterOn(c.enrollments, today());
       const byStudent = new Map(contacts[i].map((g) => [g.student_id, g]));
-      return h('div', { class: 'card' },
-        h('h2', null, c.name + (c.is_active ? '' : '（已停用）')),
-        h('p', null, `每週${weekdaysText(c.class_weekdays.map((w) => w.weekday))} ${classTime(c)}・${c.room}・${roster.length} 人`),
-        h('ul', { class: 'people' }, roster.map((s) => {
+      return classCard({
+        index: i,
+        glyph: c.name.replace(/^[國高中小]+/, '')[0] ?? c.name[0],
+        eyebrow: `${c.teachers?.name ?? ''}老師`,
+        title: c.name + (c.is_active ? '' : '（已停用）'),
+        lines: [['clock', `每週${weekdaysText(c.class_weekdays.map((w) => w.weekday))} ${classTime(c)}`], ['pin', c.room]],
+        body: h('ul', { class: 'people' }, roster.map((s) => {
           const g = byStudent.get(s.id);
           return h('li', null, h('b', null, s.name), ` ${s.grade}`,
             g && h('span', { class: 'mute' }, `${g.guardian_name}（${g.relation}）・${CONTACT_TEXT[g.contact_pref]}`));
-        })));
-    }) : empty(NO_CLASS),
+        })),
+        count: roster.length,
+        footer: h('button', {
+          type: 'button', class: 'link', onclick: () => { state.classId = c.id; ctx.go('rollcall'); },
+        }, '前往點名 ›'),
+      });
+    })) : empty(NO_CLASS),
   ];
 }
 
@@ -64,11 +73,23 @@ async function rollCall(ctx) {
   state.edits = { key, marks: edits };
   const mark = (id) => edits[id] ?? base(id);
 
-  const counts = h('p');
+  // 右側摘要欄：大數字、比例條、四格人數，點按鈕就即時更新
+  const bigNumber = h('div', { class: 'sum-big plain' });
+  const stack = h('div', { class: 'stack', role: 'img' });
+  const boxes = [['present', 'check', 'c-present', 's-ok'], ['late', 'clock', 'c-late', 's-late'],
+    ['leave', 'doc', 'c-leave', 's-leave'], ['absent', 'x', 'c-absent', 's-absent']];
+  const cells = new Map(boxes.map(([status, , color]) => [status, h('b', { class: color })]));
   const dirty = h('b', { class: 'bad' }, '　有尚未送出的修改。');
   function update() {
-    counts.replaceChildren(`本堂 ${roster.length} 人：`,
-      ...countsLine(tally(roster.map((s) => ({ status: mark(s.id) })))).flat());
+    const count = tally(roster.map((s) => ({ status: mark(s.id) })));
+    bigNumber.replaceChildren(String(count.present), h('small', null, ` / ${roster.length} 人出席`));
+    stack.setAttribute('aria-label', boxes.map(([s]) => `${STATUS_TEXT[s]} ${count[s]}`).join('、'));
+    stack.replaceChildren(...boxes.filter(([s]) => count[s]).map(([s, , , seg]) => {
+      const part = h('i', { class: seg });
+      part.style.flex = `${count[s]} 1 0`;
+      return part;
+    }));
+    for (const [status, cell] of cells) cell.textContent = String(count[status]);
     dirty.hidden = !(records.length && roster.some((s) => recordOf.get(s.id)?.status !== mark(s.id)));
   }
 
@@ -123,9 +144,23 @@ async function rollCall(ctx) {
     }),
   }, '送出點名');
 
+  submit.classList.add('primary');
+  const summary = h('aside', { class: 'summary plain', 'aria-label': '本堂摘要' },
+    h('div', { class: 'sum-extra' }, h('p', { class: 'eyebrow' }, '本堂摘要'), h('h3', null, current.name),
+      h('p', { class: 'when' }, `${dateText(date)}・${current.room}`)),
+    bigNumber,
+    stack,
+    h('div', { class: 'sum-grid sum-extra' }, boxes.map(([status, name, color]) => h('div', null,
+      h('span', null, h('em', { class: color }, icon(name)), STATUS_TEXT[status]), cells.get(status)))),
+    h('p', { class: 'sum-note sum-extra' }, info, dirty, h('br'), '名單右欄為家長通知狀態：已發送 → 已讀 → 已回覆。'),
+    submit,
+    h('button', {
+      type: 'button', class: 'link sum-extra', onclick: () => roster.forEach((s) => setMark(s.id, 'present')),
+    }, '全部設為出席'));
+
   return [
-    heading('點名'),
-    h('div', { class: 'bar' },
+    heading('點名', `${current.name}・${dateText(date)}`),
+    h('div', { class: 'bar center' },
       select('選擇班級', classes.map((c) => [c.id, c.name + (c.is_active ? '' : '（已停用）')]), current.id,
         (e) => { state.classId = e.target.value; rerender(); }),
       h('input', {
@@ -139,12 +174,9 @@ async function rollCall(ctx) {
       })),
     !meetsOn(current) && h('p', { class: 'hint' },
       `${dateText(date)}不是${current.name}的上課日（每週${weekdaysText(current.class_weekdays.map((w) => w.weekday))}），仍可點名或補登。`),
-    h('p', { class: 'mute' }, info, dirty),
-    counts,
-    roster.length ? h('div', { class: 'rows' }, rows) : empty('這一天這個班沒有學生。'),
-    h('div', { class: 'actions' }, submit,
-      h('button', { type: 'button', class: 'ghost', onclick: () => roster.forEach((s) => setMark(s.id, 'present')) }, '全部設為出席'),
-      h('span', { class: 'mute' }, '右欄為家長通知狀態：已發送 → 已讀 → 已回覆')),
+    h('div', { class: 'split' },
+      roster.length ? h('div', { class: 'rows' }, rows) : empty('這一天這個班沒有學生。'),
+      summary),
   ];
 }
 

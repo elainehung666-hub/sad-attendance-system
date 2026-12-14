@@ -32,14 +32,16 @@ async function children({ api }) {
       const classNames = new Map(kid.enrollments.filter((e) => e.classes).map((e) => [e.classes.id, e.classes.name]));
       return [
         h('div', { class: 'card' },
-          h('h2', null, `${kid.name}（${kid.grade}）`),
-          activeClasses(kid).map((c) => h('p', null,
-            `${c.name}：每週${weekdaysText(c.class_weekdays.map((w) => w.weekday))} ${classTime(c)}・${c.room}`
-            + (c.teachers ? `・${c.teachers.name}老師` : ''))),
+          h('div', { class: 'cardhead' },
+            h('div', null, h('h2', null, `${kid.name}（${kid.grade}）`),
+              activeClasses(kid).map((c) => h('p', { class: 'mute' },
+                `${c.name}：每週${weekdaysText(c.class_weekdays.map((w) => w.weekday))} ${classTime(c)}・${c.room}`
+                + (c.teachers ? `・${c.teachers.name}老師` : '')))),
+            current && h('div', { class: 'big plain' }, h('span', null, '本週出席率'), rate(current.count.rate))),
           current
-            ? h('p', null, '本週出席率 ', rate(current.count.rate), '　', countsLine(current.count))
+            ? h('p', null, '本週：', countsLine(current.count))
             : h('p', { class: 'mute' }, '本週還沒有點名紀錄。')),
-        h('div', { class: 'card' }, h('h2', null, '每週出席率（最近 6 週）'),
+        h('div', { class: 'grid2' }, h('div', { class: 'card' }, h('h2', null, '每週出席率（最近 6 週）'),
           weeks.length
             ? table(['週次', '出席', '請假', '遲到', '缺席', '出席率'], weeks.slice(0, 6).map(({ week, count }) => [
               weekText(week), ...['present', 'leave', 'late', 'absent'].map((s) => countNumber(s, count[s])), rate(count.rate),
@@ -50,7 +52,7 @@ async function children({ api }) {
             ? table(['日期', '課程', '狀態'], records.slice(0, 6).map((r) => [
               dateText(r.class_date), classNames.get(r.class_id) ?? '', statusPill(r.status),
             ]))
-            : empty('目前還沒有出缺席紀錄。')),
+            : empty('目前還沒有出缺席紀錄。'))),
       ];
     }) : empty(NO_CHILD),
   ];
@@ -110,7 +112,7 @@ function lineCard(ctx, link) {
 
 async function inbox(ctx) {
   const { api } = ctx;
-  const [{ guardian }, notices, leaves] = await Promise.all([loadChildren(api), loadNotices(api), loadLeaves(api)]);
+  const [{ guardian, children: kids }, notices, leaves] = await Promise.all([loadChildren(api), loadNotices(api), loadLeaves(api)]);
   // 打開訊息中心就算已讀（FR-31）
   if (notices.some((n) => !n.read_at)) {
     await api.rpc('mark_notifications_read');
@@ -133,11 +135,19 @@ async function inbox(ctx) {
     where = link ? '新的通知也會傳到你綁定的 LINE。' : '完成下面的 LINE 綁定後，新的通知也會傳到手機。';
   }
 
+  const side = guardian && h('aside', { class: 'card side plain' },
+    h('p', { class: 'eyebrow' }, '家長資料'), h('h3', null, guardian.name),
+    h('dl', { class: 'dl' }, [['關係', guardian.relation], ['通知管道', CONTACT_TEXT[pref]],
+      ['孩子', kids.map((k) => k.name).join('、')], ['通知則數', String(notices.length)]]
+      .map(([k, v]) => [h('dt', null, k), h('dd', null, v)])));
+
   return [
     heading('訊息中心', `你的通知管道：${CONTACT_TEXT[pref]}。${where}`),
     pref === 'line' && lineCard(ctx, link),
     notices.length
-      ? h('div', { class: `chat ${pref}` }, h('div', { class: 'chat-top' }, title), h('div', { class: 'chat-body' }, body))
+      ? h('div', { class: 'split inbox' },
+        h('div', { class: `chat ${pref}` }, h('div', { class: 'chat-top' }, title), h('div', { class: 'chat-body' }, body)),
+        side)
       : empty('目前沒有通知。孩子缺席、遲到或請假時會出現在這裡。'),
   ];
 }

@@ -14,7 +14,57 @@ export function h(tag, props, ...children) {
   return node;
 }
 
-export const heading = (title, sub) => [h('h1', null, title), sub && h('p', { class: 'mute' }, sub)];
+// 線條圖示（24×24，跟隨文字顏色）。這裡的 SVG 全是固定字串或數字，不含使用者資料
+const PATHS = {
+  classes: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
+  students: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6"/><path d="M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>',
+  chart: '<path d="M5 20v-7M12 20V4M19 20v-10"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  roll: '<rect x="4.5" y="3.5" width="15" height="17.5" rx="3"/><path d="m8.5 10 1.8 1.8L14 8.2M8.5 16.5h7"/>',
+  book: '<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.5M22 9v6"/>',
+  chat: '<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 20.5l1.6-5A8.5 8.5 0 1 1 21 11.5z"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.6 2.6L16 9.5"/>',
+  x: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  alert: '<path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.4v.1"/>',
+  bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  pin: '<path d="M12 21s7-5.6 7-11a7 7 0 0 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  leave: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15h6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  download: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 19.5h14"/>',
+};
+
+export function fragment(markup) {
+  const template = document.createElement('template');
+  template.innerHTML = markup;
+  return template.content.firstChild;
+}
+
+export const icon = (name) => fragment(`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name]}</svg>`);
+
+// 目前頁面是誰、哪個分頁（app.js 切換分頁時設定），標題區用它決定圖示與小字
+const page = { role: 'desk', roleLabel: '', icon: 'classes' };
+export const setPage = (value) => Object.assign(page, value);
+
+export const heading = (title, sub, cta) => h('section', { class: 'hero' },
+  h('div', { class: `hico r-${page.role}`, 'aria-hidden': 'true' }, icon(page.icon)),
+  h('p', { class: 'eyebrow plain' }, page.roleLabel),
+  h('h1', null, title),
+  sub && h('p', { class: 'sub plain' }, sub),
+  cta && h('div', { class: 'cta' }, cta));
+
+// 班級卡片：漸層封面＋一個大字，下面是內容與底部人數
+export const classCard = ({ index, glyph, eyebrow, title, lines, body, count, footer }) => h('article', { class: 'pcard' },
+  h('div', { class: `art plain g${index % 4}`, 'aria-hidden': 'true' }, h('span', null, glyph)),
+  h('div', { class: 'pbody' },
+    h('p', { class: 'eyebrow plain' }, eyebrow),
+    h('h3', null, title),
+    lines.map(([name, text]) => h('p', { class: 'when' }, icon(name), h('span', null, text))),
+    body,
+    h('div', { class: 'pfoot' },
+      h('div', { class: 'plain' }, h('b', null, String(count)), h('span', null, '位學生')),
+      footer)));
 export const empty = (text) => h('p', { class: 'empty' }, text);
 export const classTime = (c) => `${c.start_time.slice(0, 5)}–${c.end_time.slice(0, 5)}`;
 
