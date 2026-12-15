@@ -54,6 +54,14 @@ export const heading = (title, sub, cta) => h('section', { class: 'hero' },
   sub && h('p', { class: 'sub plain' }, sub),
   cta && h('div', { class: 'cta' }, cta));
 
+// 班級卡片的大字：只看班級名稱。跳過開頭的符號與學制、年級（國中、高一、小六…）後取第一個字
+const GRADE_PREFIX = /^(國小|國中|高中|高職|[小國高][一二三四五六])+/;
+const trimSymbols = (text) => text.replace(/^[^\p{L}\p{N}]+/u, '');
+export const classGlyph = (name) => {
+  const rest = trimSymbols(trimSymbols(name).replace(GRADE_PREFIX, ''));
+  return [...(rest || name)][0];
+};
+
 // 班級卡片：漸層封面＋一個大字，下面是內容與底部人數
 export const classCard = ({ index, glyph, eyebrow, title, lines, body, count, footer }) => h('article', { class: 'pcard' },
   h('div', { class: `art plain g${index % 4}`, 'aria-hidden': 'true' }, h('span', null, glyph)),

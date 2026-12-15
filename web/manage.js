@@ -7,7 +7,7 @@ import {
   CONTACT_TEXT, rosterOn, today, weekdaysText,
 } from './stats.js';
 import {
-  classCard, classTime, empty, h, heading, icon,
+  classCard, classGlyph, classTime, empty, h, heading, icon,
 } from './ui.js';
 
 const GRADES = ['國一', '國二', '國三', '高一', '高二', '高三'];
@@ -125,7 +125,6 @@ export async function classes(ctx) {
   const [all, teachers] = await Promise.all([loadClasses(api), loadTeachers(api)]);
   const list = all.filter((c) => !c.is_deleted);
 
-  const subjectOf = new Map(teachers.map((t) => [t.id, t.subject]));
   const head = new Set(list.flatMap((c) => rosterOn(c.enrollments, today()).map((s) => s.id)));
   const see = (id) => { state.studentClass = id; state.q = ''; ctx.go('students'); };
   const kpi = (n, label) => h('div', null, h('b', null, String(n)), h('span', null, label));
@@ -140,7 +139,7 @@ export async function classes(ctx) {
       ? h('div', { class: 'editing' }, classForm(ctx, teachers, c))
       : classCard({
         index: i,
-        glyph: (subjectOf.get(c.teacher_id) ?? c.name)[0],
+        glyph: classGlyph(c.name),
         eyebrow: `${c.teachers?.name ?? '未指定'}老師`,
         title: c.name + stoppedMark(c),
         lines: [['clock', `每週${weekdaysText(c.class_weekdays.map((w) => w.weekday))} ${classTime(c)}`], ['pin', c.room]],

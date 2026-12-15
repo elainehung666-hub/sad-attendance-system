@@ -6,7 +6,7 @@ import {
   today, weekday, weekdaysText,
 } from './stats.js';
 import {
-  classCard, classTime, empty, h, heading, icon, leavePill, noticeState, reasonText, select,
+  classCard, classGlyph, classTime, empty, h, heading, icon, leavePill, noticeState, reasonText, select,
 } from './ui.js';
 
 const NO_CLASS = '目前沒有指派給你的班級，請洽櫃台。';
@@ -23,7 +23,7 @@ async function schedule(ctx) {
       const byStudent = new Map(contacts[i].map((g) => [g.student_id, g]));
       return classCard({
         index: i,
-        glyph: c.name.replace(/^[國高中小]+/, '')[0] ?? c.name[0],
+        glyph: classGlyph(c.name),
         eyebrow: `${c.teachers?.name ?? ''}老師`,
         title: c.name + (c.is_active ? '' : '（已停用）'),
         lines: [['clock', `每週${weekdaysText(c.class_weekdays.map((w) => w.weekday))} ${classTime(c)}`], ['pin', c.room]],
